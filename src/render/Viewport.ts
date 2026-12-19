@@ -5,7 +5,9 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { cameraAt, num, setProp, str } from '../engine/evaluate';
 import { BONES, boneKey, isMesh, morphKey } from '../engine/objects';
-import type { Project, SceneObject, VideoFormat } from '../engine/types';
+import type { Project, SceneObject, VideoFormat, VideoRes } from '../engine/types';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { Zip, ZipPassThrough } from 'fflate';
 import { store } from '../store/store';
 import { solveIK } from './ik';
 import { prepareRig, solveFrame, type Joints, type Rig } from '../engine/retarget';
@@ -50,7 +52,12 @@ export const IK_LIMBS: Record<string, { label: string; chain: [string, string]; 
   pieD: { label: 'Pie der.', chain: ['musloD', 'piernaD'], tip: [0, -0.45, 0] },
 };
 
-export const VIDEO_SIZES: Record<VideoFormat, [number, number]> = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [1080, 1080] };
+const SHORT_SIDE: Record<VideoRes, number> = { hd: 720, fullhd: 1080, '4k': 2160 };
+/** Tamaño del video en píxeles según formato y resolución (siempre números pares). */
+export function videoSize(fmt: VideoFormat, res: VideoRes): [number, number] {
+  const s = SHORT_SIDE[res], long = Math.round((s * 16) / 9 / 2) * 2;
+  return fmt === '16:9' ? [long, s] : fmt === '9:16' ? [s, long] : [s, s];
+}
 
 export interface ExportResult { blob: Blob; ext: 'mp4' | 'webm' }
 
@@ -90,7 +97,7 @@ export class Viewport {
   private slowFrames = 0;
 
   constructor(private host: HTMLElement) {
-    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }));
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }));
     r.setPixelRatio(Math.min(2, devicePixelRatio));
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -808,11 +815,11 @@ export class Viewport {
   }
 
   /** Dibuja con el acabado (posprocesado), con contorno anime o normal. */
-  private draw(cam: THREE.Camera, t = this.curT) {
+  private draw(cam: THREE.Camera, t = this.curT, noPost = false) {
     const p = store.project;
     this.updateLines(cam === this.edCam ? null : cam);
     const outline = this.outlineFor(p);
-    if (p.post?.on && (cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
+    if (p.post?.on && !noPost && (cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
       if (!this.post) {
         this.post = new PostFX(this.renderer, this.scene, cam as THREE.PerspectiveCamera);
         const size = this.renderer.getSize(new THREE.Vector2());
@@ -886,7 +893,7 @@ export class Viewport {
 
   /** Exporta el video: fotograma a fotograma con WebCodecs (MP4 exacto) o, si no hay, grabando en tiempo real. */
   async exportVideo(onProgress: (f: number) => void): Promise<ExportResult> {
-    const [w, h] = VIDEO_SIZES[store.project.fmt];
+    const [w, h] = videoSize(store.project.fmt, store.project.res);
     const codec = await this.pickCodec(w, h);
     if (codec) {
       try { return await this.exportOffline(codec, w, h, onProgress); } catch (e) { console.warn('WebCodecs falló, se usa grabación en tiempo real', e); this.endExport(); }
@@ -970,6 +977,85 @@ export class Viewport {
     store.setTime(prevT);
     onProgress(1);
     return { blob: new Blob([target.buffer], { type: 'video/mp4' }), ext: 'mp4' };
+  }
+
+  /** Secuencia de imágenes PNG (opcionalmente con fondo transparente) dentro de un .zip. */
+  async exportPNGs(onProgress: (f: number) => void, transparent: boolean): Promise<Blob> {
+    const p = store.project, [w, h] = videoSize(p.fmt, p.res), fps = p.fps, frames = Math.max(1, Math.round(p.duration * fps)), prevT = store.time;
+    this.exporting = { kind: 'offline' };
+    this.beginExport(w, h);
+    const chunks: Uint8Array[] = [];
+    let finished: () => void = () => {};
+    const done = new Promise<void>((r) => { finished = r; });
+    const zip = new Zip((err, data, final) => { if (err) throw err; chunks.push(data); if (final) finished(); });
+    try {
+      for (let i = 0; i < frames; i++) {
+        const t = i / fps;
+        store.setTime(t, false);
+        this.apply(p, t, true);
+        const cam = this.renderCam(p, t);
+        if (!cam) break;
+        cam.aspect = w / h; cam.updateProjectionMatrix();
+        if (transparent) { this.scene.background = null; this.ground.visible = false; this.grid.visible = false; this.renderer.setClearColor(0x000000, 0); }
+        this.draw(cam, t, transparent);
+        const png = await new Promise<Blob | null>((r) => this.renderer.domElement.toBlob(r, 'image/png'));
+        if (png) {
+          const f = new ZipPassThrough(`fotograma_${String(i + 1).padStart(4, '0')}.png`);
+          zip.add(f);
+          f.push(new Uint8Array(await png.arrayBuffer()), true);
+        }
+        onProgress((i + 1) / frames);
+      }
+    } finally {
+      this.ground.visible = true;
+      this.renderer.setClearColor(0x000000, 1);
+      zip.end();
+      this.endExport();
+      store.setTime(prevT);
+    }
+    await done;
+    return new Blob(chunks as BlobPart[], { type: 'application/zip' });
+  }
+
+  /** Escena animada en un archivo .glb (para Blender, Unity, Godot…). */
+  async exportGLB(onProgress: (f: number) => void): Promise<Blob> {
+    const p = store.project, fps = p.fps, frames = Math.max(1, Math.round(p.duration * fps)), prevT = store.time;
+    const items = p.objects
+      .filter((o) => o.type !== 'particulas' && o.type !== 'lineas')
+      .map((o) => ({ o, d: this.nodes.get(o.id)! }))
+      .filter((x) => x.d);
+    type Track = { node: THREE.Object3D; prop: 'position' | 'quaternion' | 'scale'; values: number[] };
+    const tracks: Track[] = [];
+    for (const { d } of items) {
+      for (const prop of ['position', 'quaternion', 'scale'] as const) tracks.push({ node: d.root, prop, values: [] });
+      for (const b of d.bones?.values() ?? []) tracks.push({ node: b, prop: 'quaternion', values: [] });
+    }
+    const times: number[] = [];
+    this.updateGhosts(false);
+    for (let i = 0; i <= frames; i++) {
+      const t = Math.min(p.duration, i / fps);
+      this.apply(p, t, true);
+      times.push(t);
+      for (const tr of tracks) tr.values.push(...(tr.node[tr.prop] as THREE.Vector3 | THREE.Quaternion).toArray());
+      if (i % 10 === 0) { onProgress(i / frames * 0.6); await new Promise((r) => setTimeout(r, 0)); }
+    }
+    const kf = tracks.map((tr) => tr.prop === 'quaternion'
+      ? new THREE.QuaternionKeyframeTrack(`${tr.node.uuid}.quaternion`, times, tr.values)
+      : new THREE.VectorKeyframeTrack(`${tr.node.uuid}.${tr.prop}`, times, tr.values));
+    const clip = new THREE.AnimationClip('Animacion', p.duration, kf);
+    // Se juntan los objetos bajo un grupo (sin ayudas visuales) solo mientras se exporta.
+    const group = new THREE.Group();
+    group.name = 'Escena';
+    for (const h of this.helpers) h.visible = false;
+    for (const { o, d } of items) { d.root.name = o.name; group.add(d.root); }
+    try {
+      const out = await new GLTFExporter().parseAsync(group, { binary: true, animations: [clip], onlyVisible: true });
+      onProgress(1);
+      return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' });
+    } finally {
+      for (const { d } of items) this.scene.add(d.root);
+      store.setTime(prevT);
+    }
   }
 
   private async exportRealtime(w: number, h: number, onProgress: (f: number) => void): Promise<ExportResult> {

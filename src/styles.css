@@ -159,3 +159,5 @@ details.morphs input[type=text]{margin:6px 0}
 .c-handles line{stroke:var(--ac);stroke-width:1.5;stroke-dasharray:3 3}
 .c-h{fill:var(--ac);stroke:#fff;stroke-width:2;cursor:grab}
 .tl-bar select{max-width:170px}
+.seg{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.seg button{flex:1;font-size:13px;min-height:40px}

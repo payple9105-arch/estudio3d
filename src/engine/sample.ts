@@ -8,7 +8,7 @@ export function blankProject(): Project {
   const cam = makeObject('camara', 'Cámara');
   return {
     v: 1, duration: 6, fps: 30, bg: '#1d2330', ground: '#2b313d', amb: 0.55,
-    shadow: true, grid: true, fmt: '16:9', cam: cam.id, cuts: [],
+    shadow: true, grid: true, fmt: '16:9', res: 'hd', cam: cam.id, cuts: [],
     style: 'real', outline: 0.004, outlineColor: '#141414', audio: null, post: { ...DEFAULT_POST }, actions: [],
     objects: [makeObject('sol', 'Sol'), cam],
   };
@@ -73,6 +73,7 @@ export function normalizeProject(x: unknown): Project | null {
     grid: o.grid === undefined ? true : Boolean(o.grid),
     cuts: Array.isArray(o.cuts) ? o.cuts.filter((c) => c && typeof c.t === 'number' && typeof c.cam === 'string').sort((a, b) => a.t - b.t) : [],
     style: (o.style === 'anime' ? 'anime' : 'real') as RenderStyle,
+    res: (['hd', 'fullhd', '4k'] as const).includes(o.res as 'hd') ? o.res : 'hd',
     post: { ...DEFAULT_POST, ...(o.post && typeof o.post === 'object' ? o.post : {}) },
     actions: Array.isArray(o.actions) ? o.actions.filter((a) => a && a.keys && a.name) : [],
     audio: o.audio && typeof o.audio.asset === 'string'

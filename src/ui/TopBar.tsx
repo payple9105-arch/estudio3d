@@ -29,7 +29,7 @@ export function TopBar() {
       <button className={s.viewCam ? 'on' : ''} onClick={() => store.set('viewCam', !s.viewCam)} title="Ver a través de la cámara activa">
         <Icon name="cam" />Cámara
       </button>
-      <button className="pri" onClick={startExportFlow}>Exportar video</button>
+      <button className="pri" onClick={startExportFlow}>Exportar</button>
     </header>
   );
 }

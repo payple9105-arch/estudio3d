@@ -50,7 +50,7 @@ export function ViewportView() {
       </div>
       {rec !== null && (
         <div className="rec" role="status">
-          <span>Exportando video… {Math.round(rec * 100)}%</span>
+          <span>Exportando… {Math.round(rec * 100)}%</span>
           <div className="bar"><b style={{ width: `${rec * 100}%` }} /></div>
         </div>
       )}

@@ -68,6 +68,7 @@ export interface PostSettings {
 }
 
 export type VideoFormat = '16:9' | '9:16' | '1:1';
+export type VideoRes = 'hd' | 'fullhd' | '4k';
 
 export interface Project {
   v: 1;
@@ -79,6 +80,7 @@ export interface Project {
   shadow: boolean;
   grid: boolean;
   fmt: VideoFormat;
+  res: VideoRes;
   cam: string | null;   // cámara de render al inicio
   cuts: Cut[];          // cortes a otras cámaras, ordenados por tiempo
   style: RenderStyle;
