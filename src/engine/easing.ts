@@ -1,15 +1,16 @@
 import type { EaseName } from './types';
+import { $t } from '../i18n';
 
 export const EASE_LABELS: Record<EaseName, string> = {
-  lin: 'Lineal',
-  suave: 'Suave',
-  entrada: 'Entrada lenta',
-  salida: 'Salida lenta',
-  anticip: 'Anticipación',
-  rebote: 'Rebote',
-  elastico: 'Elástico',
-  paso: 'Paso (sin interpolar)',
-  bezier: 'Personalizada (manijas)',
+  lin: $t('Lineal'),
+  suave: $t('Suave'),
+  entrada: $t('Entrada lenta'),
+  salida: $t('Salida lenta'),
+  anticip: $t('Anticipación'),
+  rebote: $t('Rebote'),
+  elastico: $t('Elástico'),
+  paso: $t('Paso (sin interpolar)'),
+  bezier: $t('Personalizada (manijas)'),
 };
 
 export const DEFAULT_HANDLES: [number, number, number, number] = [0.42, 0, 0.58, 1];

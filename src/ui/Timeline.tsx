@@ -8,6 +8,7 @@ import { store, useStore, type SelKey } from '../store/store';
 import { AudioRow } from './AudioRow';
 import { CurveEditor } from './CurveEditor';
 import { showDialog } from './dialogs';
+import { $t } from '../i18n';
 
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
@@ -143,16 +144,16 @@ export function Timeline() {
     if (!clip) return;
     let name = '';
     showDialog({
-      title: 'Guardar como acción',
+      title: $t('Guardar como acción'),
       body: (
         <>
-          <p className="note">Guarda {sel.length ? 'las claves seleccionadas' : 'toda la animación de este objeto'} con un nombre, para ponerla en otros objetos del mismo tipo.</p>
-          <input type="text" placeholder="Nombre, p. ej. «correr»" onChange={(e) => { name = e.target.value; }} aria-label="Nombre de la acción" />
+          <p className="note">{$t('Guarda {v0} con un nombre, para ponerla en otros objetos del mismo tipo.', { v0: sel.length ? $t('las claves seleccionadas') : $t('toda la animación de este objeto') })}</p>
+          <input type="text" placeholder={$t('Nombre, p. ej. «correr»')} onChange={(e) => { name = e.target.value; }} aria-label={$t('Nombre de la acción')} />
         </>
       ),
-      actions: [{ label: 'Cancelar' }, {
-        label: 'Guardar', primary: true,
-        onClick: () => store.commit((pp) => { pp.actions = [...pp.actions, { ...clip, id: uid(), name: name.trim() || `Acción ${pp.actions.length + 1}`, type: o.type }]; }),
+      actions: [{ label: $t('Cancelar') }, {
+        label: $t('Guardar'), primary: true,
+        onClick: () => store.commit((pp) => { pp.actions = [...pp.actions, { ...clip, id: uid(), name: name.trim() || $t('Acción {v0}', { v0: pp.actions.length + 1 }), type: o.type }]; }),
       }],
     });
   };
@@ -168,32 +169,32 @@ export function Timeline() {
   return (
     <section className="tl">
       <div className="tl-bar">
-        <button onClick={keyAll} disabled={!o} title="Clave a todas las propiedades en este fotograma (tecla K)">◆ Clave a todo</button>
-        <button className={s.autoKey ? 'on' : ''} onClick={() => store.set('autoKey', !s.autoKey)} title="Cada cambio crea una clave en el tiempo actual">Auto-clave</button>
-        <button className={s.loop ? 'on' : ''} onClick={() => store.set('loop', !s.loop)}>Bucle</button>
+        <button onClick={keyAll} disabled={!o} title={$t('Clave a todas las propiedades en este fotograma (tecla K)')}>{$t('◆ Clave a todo')}</button>
+        <button className={s.autoKey ? 'on' : ''} onClick={() => store.set('autoKey', !s.autoKey)} title={$t('Cada cambio crea una clave en el tiempo actual')}>{$t('Auto-clave')}</button>
+        <button className={s.loop ? 'on' : ''} onClick={() => store.set('loop', !s.loop)}>{$t('Bucle')}</button>
         <button className={s.tlView === 'curves' ? 'on' : ''} onClick={() => store.set('tlView', s.tlView === 'curves' ? 'keys' : 'curves')}
-          title="Ver y editar las curvas de los valores animados">Curvas</button>
-        <button className={s.onion ? 'on' : ''} onClick={() => store.set('onion', !s.onion)} title="Muestra en transparencia las poses de antes y después">Papel cebolla</button>
-        <button className={s.multi ? 'on' : ''} onClick={() => store.set('multi', !s.multi)} title="Tocar varias claves para seleccionarlas (o mantén Mayúsculas)">Selección múltiple</button>
-        <button onClick={copy} disabled={!o} title="Copia las claves seleccionadas o, si no hay, toda la animación (Ctrl+C)">Copiar</button>
-        <button onClick={paste} disabled={!o || !s.clipboard} title="Pega en el tiempo actual (Ctrl+V)">Pegar</button>
-        <button onClick={saveAction} disabled={!o || !Object.keys(o.tracks).length}>Guardar acción</button>
+          title={$t('Ver y editar las curvas de los valores animados')}>{$t('Curvas')}</button>
+        <button className={s.onion ? 'on' : ''} onClick={() => store.set('onion', !s.onion)} title={$t('Muestra en transparencia las poses de antes y después')}>{$t('Papel cebolla')}</button>
+        <button className={s.multi ? 'on' : ''} onClick={() => store.set('multi', !s.multi)} title={$t('Tocar varias claves para seleccionarlas (o mantén Mayúsculas)')}>{$t('Selección múltiple')}</button>
+        <button onClick={copy} disabled={!o} title={$t('Copia las claves seleccionadas o, si no hay, toda la animación (Ctrl+C)')}>{$t('Copiar')}</button>
+        <button onClick={paste} disabled={!o || !s.clipboard} title={$t('Pega en el tiempo actual (Ctrl+V)')}>{$t('Pegar')}</button>
+        <button onClick={saveAction} disabled={!o || !Object.keys(o.tracks).length}>{$t('Guardar acción')}</button>
         {actions.length > 0 && (
-          <select aria-label="Insertar acción" value="" onChange={(e) => {
+          <select aria-label={$t('Insertar acción')} value="" onChange={(e) => {
             const a = actions.find((x) => x.id === e.target.value);
             if (a && o) store.commit(() => pasteKeys(p, o, a, snap(p, store.time), (k) => accepts.has(k)));
           }}>
-            <option value="">Insertar acción…</option>
+            <option value="">{$t('Insertar acción…')}</option>
             {actions.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.length.toFixed(1)} s)</option>)}
           </select>
         )}
         {first && (
           <span className="key-ed">
-            {selected.length > 1 ? <b>{selected.length} claves</b> : <b>{first[1].t.toFixed(2)} s · {keyLabel(first[0])}</b>}
-            <select aria-label="Curva de suavizado" value={first[1].e} onChange={(e) => setEase(e.target.value as EaseName)}>
+            {selected.length > 1 ? <b>{$t('{v0} claves', { v0: selected.length })}</b> : <b>{first[1].t.toFixed(2)} s · {keyLabel(first[0])}</b>}
+            <select aria-label={$t('Curva de suavizado')} value={first[1].e} onChange={(e) => setEase(e.target.value as EaseName)}>
               {Object.entries(EASE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <button onClick={delKeys}>Borrar</button>
+            <button onClick={delKeys}>{$t('Borrar')}</button>
           </span>
         )}
       </div>
@@ -201,14 +202,14 @@ export function Timeline() {
       <div className="tl-scroll">
         <div className="tl-in" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           <div className="row ruler">
-            <span>Tiempo</span>
+            <span>{$t('Tiempo')}</span>
             <div className="lane">
               {ticks.map((x) => <span key={x} className="tick" style={{ left: `${(x / d) * 100}%` }}>{x}s</span>)}
-              {p.cuts.map((c) => <i key={c.t + c.cam} className="cut" style={{ left: `${(c.t / d) * 100}%` }} title={`Corte a ${store.obj(c.cam)?.name ?? 'cámara'}`} />)}
+              {p.cuts.map((c) => <i key={c.t + c.cam} className="cut" style={{ left: `${(c.t / d) * 100}%` }} title={$t('Corte a {v0}', { v0: store.obj(c.cam)?.name ?? $t('cámara') })} />)}
             </div>
           </div>
           <AudioRow />
-          {!o && <div className="empty">Selecciona un objeto para ver sus claves.</div>}
+          {!o && <div className="empty">{$t('Selecciona un objeto para ver sus claves.')}</div>}
           {o && (
             <>
               <div className="row all">
@@ -221,7 +222,7 @@ export function Timeline() {
                   <div className="lane">{o.tracks[k].map((x) => diamond(k, x.t))}</div>
                 </div>
               ))}
-              {!tracks.length && <div className="empty">Sin animación todavía. Mueve el cabezal, cambia una propiedad y se creará una clave.</div>}
+              {!tracks.length && <div className="empty">{$t('Sin animación todavía. Mueve el cabezal, cambia una propiedad y se creará una clave.')}</div>}
             </>
           )}
           <div className="ph"><i ref={ph} /></div>

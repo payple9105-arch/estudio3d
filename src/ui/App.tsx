@@ -3,16 +3,16 @@ import { Component, useEffect, type ReactNode } from 'react';
 /** Si algo falla al dibujar la interfaz, muestra un aviso en vez de una pantalla en blanco. */
 class SafeArea extends Component<{ children: ReactNode }, { error: string | null }> {
   state = { error: null as string | null };
-  static getDerivedStateFromError(e: Error) { return { error: e.message || 'Error desconocido' }; }
+  static getDerivedStateFromError(e: Error) { return { error: e.message || $t('Error desconocido') }; }
   componentDidCatch(e: Error) { reportError(e, 'interfaz'); }
   render() {
     if (!this.state.error) return this.props.children;
     return (
       <div className="crash" role="alert">
-        <h2>Algo salió mal</h2>
-        <p>Tu proyecto está guardado en este dispositivo. Recarga la página para seguir.</p>
-        <p className="note">Detalle: {this.state.error}</p>
-        <button className="pri" onClick={() => location.reload()}>Recargar</button>
+        <h2>{$t('Algo salió mal')}</h2>
+        <p>{$t('Tu proyecto está guardado en este dispositivo. Recarga la página para seguir.')}</p>
+        <p className="note">{$t('Detalle: {v0}', { v0: this.state.error })}</p>
+        <button className="pri" onClick={() => location.reload()}>{$t('Recargar')}</button>
       </div>
     );
   }
@@ -26,6 +26,7 @@ import { SidePanel } from './panels';
 import { copySelection, deleteSelection, pasteClipboard, Timeline } from './Timeline';
 import { TopBar } from './TopBar';
 import { ViewportView } from './ViewportView';
+import { $t } from '../i18n';
 
 export function App() {
   useEffect(() => {

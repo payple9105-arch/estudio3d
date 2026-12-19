@@ -2,6 +2,7 @@
 import type { AudioTrack, Project } from '../engine/types';
 import { getAsset } from '../storage/idb';
 import { store } from '../store/store';
+import { $t } from '../i18n';
 
 let ctx: AudioContext | null = null;
 export function audioCtx(): AudioContext {
@@ -23,7 +24,7 @@ export function decodeAsset(id: string): Promise<AudioBuffer> {
   let p = pending.get(id);
   if (!p) {
     p = getAsset(id).then(async (a) => {
-      if (!a) throw new Error('No se encontró el audio en este dispositivo.');
+      if (!a) throw new Error($t('No se encontró el audio en este dispositivo.'));
       const buf = await audioCtx().decodeAudioData(await a.blob.arrayBuffer());
       decoded.set(id, buf);
       return buf;

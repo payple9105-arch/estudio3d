@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { getAsset } from '../storage/idb';
+import { $t } from '../i18n';
 
 export const MODEL_ACCEPT = '.glb,.gltf,.vrm,.fbx';
 
@@ -28,7 +29,7 @@ export async function parseModel(blob: Blob, name: string): Promise<ParsedModel>
   }
   if (ext === 'gltf') {
     const text = new TextDecoder().decode(buf);
-    if (/"uri"\s*:\s*"(?!data:)/.test(text)) throw new Error('Este .gltf usa archivos externos. Expórtalo como .glb (un solo archivo).');
+    if (/"uri"\s*:\s*"(?!data:)/.test(text)) throw new Error($t('Este .gltf usa archivos externos. Expórtalo como .glb (un solo archivo).'));
   }
   const gltf = await new GLTFLoader().parseAsync(buf, '');
   // VRM 0.x mira hacia -Z: lo giramos para que mire a la cámara como los demás.
@@ -68,7 +69,7 @@ export function loadAsset(assetId: string): Promise<ParsedModel> {
   let p = cache.get(assetId);
   if (!p) {
     p = getAsset(assetId).then((a) => {
-      if (!a) throw new Error('No se encontró el archivo del modelo en este dispositivo.');
+      if (!a) throw new Error($t('No se encontró el archivo del modelo en este dispositivo.'));
       return parseModel(a.blob, a.name);
     });
     cache.set(assetId, p);
@@ -111,8 +112,8 @@ export function instantiate(m: ParsedModel): ModelInstance {
   for (const [n, b] of bones) rest.set(n, b.quaternion.clone());
   const mixer = new THREE.AnimationMixer(model);
   const actions = new Map<string, THREE.AnimationAction>();
-  m.clips.forEach((clip, i) => actions.set(clip.name || `Animación ${i + 1}`, mixer.clipAction(clip)));
+  m.clips.forEach((clip, i) => actions.set(clip.name || $t('Animación {v0}', { v0: i + 1 }), mixer.clipAction(clip)));
   return { root, morphMeshes, bones, rest, mixer, actions };
 }
 
-export const clipNames = (m: ParsedModel) => m.clips.map((c, i) => c.name || `Animación ${i + 1}`);
+export const clipNames = (m: ParsedModel) => m.clips.map((c, i) => c.name || $t('Animación {v0}', { v0: i + 1 }));

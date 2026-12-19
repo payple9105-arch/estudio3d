@@ -9,6 +9,10 @@ import { loadProject } from './storage/idb';
 import { store } from './store/store';
 import { App } from './ui/App';
 import './styles.css';
+import { $t, lang } from './i18n';
+
+document.documentElement.lang = lang;
+document.title = $t('Estudio de animación 3D');
 
 async function start() {
   startErrorReports();

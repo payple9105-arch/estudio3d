@@ -1,3 +1,4 @@
+import { $t } from '../i18n';
 // Cliente de la nube (Supabase): funciones RPC de la base de datos y enlaces firmados para archivos.
 // La clave publicable es pública por diseño; los datos se protegen con el código secreto de cada nube.
 
@@ -5,15 +6,15 @@ export const CLOUD_URL = 'https://rourpitjmheslnjvhagt.supabase.co';
 export const CLOUD_KEY = 'sb_publishable_4GU3RzTVhjk5mCUkM8FfTg_SoWfS5j8';
 
 const MESSAGES: Record<string, string> = {
-  codigo_invalido: 'El código no es válido. Revisa que esté completo.',
-  nube_no_encontrada: 'No existe una nube con ese código.',
-  proyecto_no_encontrado: 'Ese proyecto ya no está en la nube.',
-  version_no_encontrada: 'Esa versión ya no está en la nube.',
-  proyecto_demasiado_grande: 'El proyecto es demasiado grande para la nube (más de 8 MB de datos).',
-  archivo_no_encontrado: 'Falta un archivo en la nube. Vuelve a guardar desde el dispositivo que lo tiene.',
-  conflicto: 'Este proyecto cambió en otro dispositivo.',
-  sin_sesion: 'Tu sesión terminó. Vuelve a entrar con tu correo.',
-  sin_espacio: 'Tu nube llegó al límite de 500 MB. Borra personajes o audios que no uses.',
+  codigo_invalido: $t('El código no es válido. Revisa que esté completo.'),
+  nube_no_encontrada: $t('No existe una nube con ese código.'),
+  proyecto_no_encontrado: $t('Ese proyecto ya no está en la nube.'),
+  version_no_encontrada: $t('Esa versión ya no está en la nube.'),
+  proyecto_demasiado_grande: $t('El proyecto es demasiado grande para la nube (más de 8 MB de datos).'),
+  archivo_no_encontrado: $t('Falta un archivo en la nube. Vuelve a guardar desde el dispositivo que lo tiene.'),
+  conflicto: $t('Este proyecto cambió en otro dispositivo.'),
+  sin_sesion: $t('Tu sesión terminó. Vuelve a entrar con tu correo.'),
+  sin_espacio: $t('Tu nube llegó al límite de 500 MB. Borra personajes o audios que no uses.'),
 };
 
 export class CloudError extends Error {
@@ -34,7 +35,7 @@ async function call<T>(path: string, body: unknown): Promise<T> {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new CloudError('sin_conexion', 'Sin conexión con la nube. Revisa tu internet.');
+    throw new CloudError('sin_conexion', $t('Sin conexión con la nube. Revisa tu internet.'));
   }
   const text = await r.text();
   let data: unknown = null;
@@ -42,7 +43,7 @@ async function call<T>(path: string, body: unknown): Promise<T> {
   if (!r.ok) {
     const d = (data ?? {}) as { message?: string; error?: string };
     const code = Object.keys(MESSAGES).find((k) => (d.message ?? d.error ?? text).includes(k)) ?? 'error';
-    throw new CloudError(code, MESSAGES[code] ?? `La nube respondió con un error (${r.status}).`);
+    throw new CloudError(code, MESSAGES[code] ?? $t('La nube respondió con un error ({v0}).', { v0: r.status }));
   }
   return data as T;
 }
@@ -96,12 +97,12 @@ export const api = {
   async uploadAsset(code: Cred, id: string, blob: Blob) {
     const { url } = await call<{ url: string }>('/functions/v1/e3d-assets', { code, action: 'upload', id, size: blob.size });
     const r = await fetch(url, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream', 'x-upsert': 'true' } })
-      .catch(() => { throw new CloudError('sin_conexion', 'Se cortó la conexión al subir un archivo.'); });
-    if (!r.ok) throw new CloudError('subida', `No se pudo subir un archivo (${r.status}).`);
+      .catch(() => { throw new CloudError('sin_conexion', $t('Se cortó la conexión al subir un archivo.')); });
+    if (!r.ok) throw new CloudError('subida', $t('No se pudo subir un archivo ({v0}).', { v0: r.status }));
   },
   async downloadAsset(code: Cred, id: string): Promise<Blob> {
     const { url } = await call<{ url: string }>('/functions/v1/e3d-assets', { code, action: 'download', id });
-    const r = await fetch(url).catch(() => { throw new CloudError('sin_conexion', 'Se cortó la conexión al bajar un archivo.'); });
+    const r = await fetch(url).catch(() => { throw new CloudError('sin_conexion', $t('Se cortó la conexión al bajar un archivo.')); });
     if (!r.ok) throw new CloudError('archivo_no_encontrado');
     return r.blob();
   },

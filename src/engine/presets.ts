@@ -2,6 +2,7 @@
 import { BONES, boneKey } from './objects';
 import { num, setKey, snap } from './evaluate';
 import type { EaseName, Project, SceneObject } from './types';
+import { $t } from '../i18n';
 
 type P = Pick<Project, 'fps' | 'duration'>;
 
@@ -53,9 +54,9 @@ export function jump(p: P, o: SceneObject, t0: number) {
 }
 
 export const PRESETS = {
-  walk: { label: 'Caminar 2 s', run: (p: P, o: SceneObject, t: number) => walk(p, o, t, Math.min(p.duration, t + 2)) },
-  wave: { label: 'Saludar', run: wave },
-  jump: { label: 'Saltar', run: jump },
-  rest: { label: 'Pose neutra', run: rest },
+  walk: { label: $t('Caminar 2 s'), run: (p: P, o: SceneObject, t: number) => walk(p, o, t, Math.min(p.duration, t + 2)) },
+  wave: { label: $t('Saludar'), run: wave },
+  jump: { label: $t('Saltar'), run: jump },
+  rest: { label: $t('Pose neutra'), run: rest },
 } as const;
 export type PresetName = keyof typeof PRESETS;

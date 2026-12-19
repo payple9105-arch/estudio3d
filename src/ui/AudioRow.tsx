@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { decodeAsset, peaks } from '../audio/audio';
 import { store, useStore } from '../store/store';
+import { $t } from '../i18n';
 
 export function AudioRow() {
   const s = useStore();
@@ -31,10 +32,10 @@ export function AudioRow() {
   const dur = info?.id === a.asset ? info.dur : 0;
   return (
     <div className="row audio">
-      <span title={a.name}>Audio</span>
+      <span title={a.name}>{$t('Audio')}</span>
       <div className="lane">
         {dur > 0 && <canvas ref={cv} className="wave" style={{ left: `${(a.offset / d) * 100}%`, width: `${(dur / d) * 100}%` }}
-          title={`${a.name} · empieza en ${a.offset.toFixed(2)} s`} onDoubleClick={() => store.setTime(a.offset)} />}
+          title={$t('{v0} · empieza en {v1} s', { v0: a.name, v1: a.offset.toFixed(2) })} onDoubleClick={() => store.setTime(a.offset)} />}
       </div>
     </div>
   );

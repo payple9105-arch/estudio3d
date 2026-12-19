@@ -1,12 +1,13 @@
 import type { ObjectType, SceneObject, Value } from './types';
+import { $t } from '../i18n';
 
 export const MESH_TYPES: ObjectType[] = ['cubo', 'esfera', 'cilindro', 'cono', 'toro', 'plano'];
 export const isMesh = (t: ObjectType) => MESH_TYPES.includes(t);
 
 export const TYPE_LABELS: Record<ObjectType, string> = {
-  cubo: 'Cubo', esfera: 'Esfera', cilindro: 'Cilindro', cono: 'Cono', toro: 'Toro', plano: 'Plano',
-  personaje: 'Personaje', modelo: 'Modelo importado', sol: 'Luz sol', puntual: 'Luz puntual', foco: 'Foco',
-  camara: 'Cámara', particulas: 'Partículas', lineas: 'Líneas de velocidad',
+  cubo: $t('Cubo'), esfera: $t('Esfera'), cilindro: $t('Cilindro'), cono: $t('Cono'), toro: $t('Toro'), plano: $t('Plano'),
+  personaje: $t('Personaje'), modelo: $t('Modelo importado'), sol: $t('Luz sol'), puntual: $t('Luz puntual'), foco: $t('Foco'),
+  camara: $t('Cámara'), particulas: $t('Partículas'), lineas: $t('Líneas de velocidad'),
 };
 
 /** Huesos del personaje: [nombre, padre, posición relativa al padre]. */
@@ -27,9 +28,9 @@ export const BONES: [string, string | null, [number, number, number]][] = [
 ];
 
 export const BONE_LABELS: Record<string, string> = {
-  cadera: 'Cadera', columna: 'Columna', pecho: 'Pecho', cuello: 'Cuello', cabeza: 'Cabeza',
-  brazoI: 'Brazo izq.', antebrazoI: 'Antebrazo izq.', brazoD: 'Brazo der.', antebrazoD: 'Antebrazo der.',
-  musloI: 'Muslo izq.', piernaI: 'Pierna izq.', musloD: 'Muslo der.', piernaD: 'Pierna der.',
+  cadera: $t('Cadera'), columna: $t('Columna'), pecho: $t('Pecho'), cuello: $t('Cuello'), cabeza: $t('Cabeza'),
+  brazoI: $t('Brazo izq.'), antebrazoI: $t('Antebrazo izq.'), brazoD: $t('Brazo der.'), antebrazoD: $t('Antebrazo der.'),
+  musloI: $t('Muslo izq.'), piernaI: $t('Pierna izq.'), musloD: $t('Muslo der.'), piernaD: $t('Pierna der.'),
 };
 
 /** n: número libre · r: rotación en grados · s: deslizador · c: color · o: lista de opciones */
@@ -45,35 +46,35 @@ export type FieldGroup = { title: string; fields: Field[] };
 const f = (key: string, label: string, kind: FieldKind, min?: number, max?: number, step?: number): Field =>
   ({ key, label, kind, min, max, step });
 
-const POS = [f('px', 'Pos X', 'n'), f('py', 'Pos Y', 'n'), f('pz', 'Pos Z', 'n')];
-const ROT = [f('rx', 'Rot X', 'r'), f('ry', 'Rot Y', 'r'), f('rz', 'Rot Z', 'r')];
-const SCA = [f('sx', 'Esc X', 's', 0.05, 4, 0.01), f('sy', 'Esc Y', 's', 0.05, 4, 0.01), f('sz', 'Esc Z', 's', 0.05, 4, 0.01)];
-const TGT = [f('tx', 'Obj X', 'n'), f('ty', 'Obj Y', 'n'), f('tz', 'Obj Z', 'n')];
+const POS = [f('px', $t('Pos X'), 'n'), f('py', $t('Pos Y'), 'n'), f('pz', $t('Pos Z'), 'n')];
+const ROT = [f('rx', $t('Rot X'), 'r'), f('ry', $t('Rot Y'), 'r'), f('rz', $t('Rot Z'), 'r')];
+const SCA = [f('sx', $t('Esc X'), 's', 0.05, 4, 0.01), f('sy', $t('Esc Y'), 's', 0.05, 4, 0.01), f('sz', $t('Esc Z'), 's', 0.05, 4, 0.01)];
+const TGT = [f('tx', $t('Obj X'), 'n'), f('ty', $t('Obj Y'), 'n'), f('tz', $t('Obj Z'), 'n')];
 const fixed = (x: Field, options?: [number, string][]): Field => ({ ...x, fixed: true, options });
 export const PHYSICS_FIELDS: Field[] = [
-  fixed(f('fisica', 'Cuerpo', 'o'), [[0, 'Sin física'], [1, 'Dinámico (cae y choca)'], [2, 'Estático (obstáculo)']]),
-  fixed(f('masa', 'Masa (kg)', 's', 0.1, 20, 0.1)),
-  fixed(f('rebote', 'Rebote', 's', 0, 1, 0.01)),
-  fixed(f('friccion', 'Fricción', 's', 0, 1, 0.01)),
-  fixed(f('vx', 'Impulso X', 'n')), fixed(f('vy', 'Impulso Y', 'n')), fixed(f('vz', 'Impulso Z', 'n')),
+  fixed(f('fisica', $t('Cuerpo'), 'o'), [[0, $t('Sin física')], [1, $t('Dinámico (cae y choca)')], [2, $t('Estático (obstáculo)')]]),
+  fixed(f('masa', $t('Masa (kg)'), 's', 0.1, 20, 0.1)),
+  fixed(f('rebote', $t('Rebote'), 's', 0, 1, 0.01)),
+  fixed(f('friccion', $t('Fricción'), 's', 0, 1, 0.01)),
+  fixed(f('vx', $t('Impulso X'), 'n')), fixed(f('vy', $t('Impulso Y'), 'n')), fixed(f('vz', $t('Impulso Z'), 'n')),
 ];
-export const FACE_FIELDS: Field[] = [f('boca', 'Boca', 's', 0, 1, 0.01), f('parpadeo', 'Parpadeo', 's', 0, 1, 0.01), f('sonrisa', 'Sonrisa', 's', -1, 1, 0.01)];
+export const FACE_FIELDS: Field[] = [f('boca', $t('Boca'), 's', 0, 1, 0.01), f('parpadeo', $t('Parpadeo'), 's', 0, 1, 0.01), f('sonrisa', $t('Sonrisa'), 's', -1, 1, 0.01)];
 
 export function schema(type: ObjectType): FieldGroup[] {
   const g = (title: string, fields: Field[]) => ({ title, fields });
-  if (isMesh(type)) return [g('Posición', POS), g('Rotación', ROT), g('Escala (estirar y aplastar)', SCA),
-    g('Material', [f('color', 'Color', 'c'), f('opacity', 'Opacidad', 's', 0, 1, 0.01), f('metal', 'Metal', 's', 0, 1, 0.01), f('rough', 'Rugosidad', 's', 0, 1, 0.01)]),
-    g('Física (se aplica con «Simular física» en Escena)', PHYSICS_FIELDS)];
+  if (isMesh(type)) return [g($t('Posición'), POS), g($t('Rotación'), ROT), g($t('Escala (estirar y aplastar)'), SCA),
+    g($t('Material'), [f('color', $t('Color'), 'c'), f('opacity', $t('Opacidad'), 's', 0, 1, 0.01), f('metal', $t('Metal'), 's', 0, 1, 0.01), f('rough', $t('Rugosidad'), 's', 0, 1, 0.01)]),
+    g($t('Física (se aplica con «Simular física» en Escena)'), PHYSICS_FIELDS)];
   switch (type) {
-    case 'personaje': return [g('Posición', POS), g('Rotación', ROT), g('Escala', SCA), g('Cara', FACE_FIELDS), g('Colores', [f('color', 'Ropa', 'c'), f('skin', 'Piel', 'c')])];
-    case 'modelo': return [g('Posición', POS), g('Rotación', ROT), g('Escala', SCA), g('Animación incluida', [f('clipSpeed', 'Velocidad', 's', 0, 3, 0.05), f('clipOffset', 'Desfase (s)', 'n')])];
-    case 'sol': return [g('Posición', POS), g('Luz', [f('color', 'Color', 'c'), f('intensity', 'Intensidad', 's', 0, 5, 0.05)])];
-    case 'puntual': return [g('Posición', POS), g('Luz', [f('color', 'Color', 'c'), f('intensity', 'Intensidad', 's', 0, 10, 0.1), f('distance', 'Alcance', 's', 0, 40, 0.5)])];
-    case 'foco': return [g('Posición', POS), g('Apunta a', TGT), g('Luz', [f('color', 'Color', 'c'), f('intensity', 'Intensidad', 's', 0, 10, 0.1), f('angle', 'Apertura', 's', 5, 80, 1)])];
-    case 'camara': return [g('Posición', POS), g('Mira a', TGT), g('Lente y movimiento', [f('fov', 'Lente (FOV)', 's', 10, 120, 1), f('roll', 'Giro', 'r'), f('shake', 'Temblor', 's', 0, 1, 0.01), f('focus', 'Foco (m, 0 = objetivo)', 's', 0, 30, 0.1)])];
-    case 'particulas': return [g('Posición del emisor', POS), g('Emisión', [f('rate', 'Cantidad/s', 's', 0, 200, 1), f('speed', 'Velocidad', 's', 0, 10, 0.1), f('life', 'Vida (s)', 's', 0.2, 5, 0.1), f('gravity', 'Gravedad', 's', -10, 10, 0.1), f('spread', 'Dispersión', 's', 0, 180, 1), f('area', 'Área', 's', 0, 10, 0.1), f('size', 'Tamaño', 's', 0.02, 1.5, 0.01), f('color', 'Color inicial', 'c'), f('color2', 'Color final', 'c')]),
-      g('Mezcla', [fixed(f('blend', 'Tipo', 'o'), [[0, 'Brillo (fuego, magia)'], [1, 'Normal (humo, nieve)']])])];
-    case 'lineas': return [g('Líneas de velocidad (se ven por la cámara)', [f('intensity', 'Intensidad', 's', 0, 1, 0.01), f('count', 'Cantidad', 's', 10, 200, 1), f('inner', 'Centro libre', 's', 0, 0.9, 0.01), f('speed', 'Parpadeo/s', 's', 1, 30, 1), f('color', 'Color', 'c')])];
+    case 'personaje': return [g($t('Posición'), POS), g($t('Rotación'), ROT), g($t('Escala'), SCA), g($t('Cara'), FACE_FIELDS), g($t('Colores'), [f('color', $t('Ropa'), 'c'), f('skin', $t('Piel'), 'c')])];
+    case 'modelo': return [g($t('Posición'), POS), g($t('Rotación'), ROT), g($t('Escala'), SCA), g($t('Animación incluida'), [f('clipSpeed', $t('Velocidad'), 's', 0, 3, 0.05), f('clipOffset', $t('Desfase (s)'), 'n')])];
+    case 'sol': return [g($t('Posición'), POS), g($t('Luz'), [f('color', $t('Color'), 'c'), f('intensity', $t('Intensidad'), 's', 0, 5, 0.05)])];
+    case 'puntual': return [g($t('Posición'), POS), g($t('Luz'), [f('color', $t('Color'), 'c'), f('intensity', $t('Intensidad'), 's', 0, 10, 0.1), f('distance', $t('Alcance'), 's', 0, 40, 0.5)])];
+    case 'foco': return [g($t('Posición'), POS), g($t('Apunta a'), TGT), g($t('Luz'), [f('color', $t('Color'), 'c'), f('intensity', $t('Intensidad'), 's', 0, 10, 0.1), f('angle', $t('Apertura'), 's', 5, 80, 1)])];
+    case 'camara': return [g($t('Posición'), POS), g($t('Mira a'), TGT), g($t('Lente y movimiento'), [f('fov', $t('Lente (FOV)'), 's', 10, 120, 1), f('roll', $t('Giro'), 'r'), f('shake', $t('Temblor'), 's', 0, 1, 0.01), f('focus', $t('Foco (m, 0 = objetivo)'), 's', 0, 30, 0.1)])];
+    case 'particulas': return [g($t('Posición del emisor'), POS), g($t('Emisión'), [f('rate', 'Cantidad/s', 's', 0, 200, 1), f('speed', $t('Velocidad'), 's', 0, 10, 0.1), f('life', $t('Vida (s)'), 's', 0.2, 5, 0.1), f('gravity', $t('Gravedad'), 's', -10, 10, 0.1), f('spread', $t('Dispersión'), 's', 0, 180, 1), f('area', $t('Área'), 's', 0, 10, 0.1), f('size', $t('Tamaño'), 's', 0.02, 1.5, 0.01), f('color', $t('Color inicial'), 'c'), f('color2', $t('Color final'), 'c')]),
+      g($t('Mezcla'), [fixed(f('blend', $t('Tipo'), 'o'), [[0, $t('Brillo (fuego, magia)')], [1, $t('Normal (humo, nieve)')]])])];
+    case 'lineas': return [g($t('Líneas de velocidad (se ven por la cámara)'), [f('intensity', $t('Intensidad'), 's', 0, 1, 0.01), f('count', $t('Cantidad'), 's', 10, 200, 1), f('inner', $t('Centro libre'), 's', 0, 0.9, 0.01), f('speed', 'Parpadeo/s', 's', 1, 30, 1), f('color', $t('Color'), 'c')])];
     default: return [];
   }
 }

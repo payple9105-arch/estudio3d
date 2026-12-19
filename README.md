@@ -136,3 +136,7 @@ tests/        Pruebas del motor (Vitest)
 El motor (`src/engine`) solo trabaja con datos JSON. La interfaz y el render lo leen, así que
 se pueden cambiar o ampliar por separado. Las siguientes fases del plan (
 publicación en tiendas de apps) se agregan sobre esta base.
+
+### Versión 0.6 — inglés
+- La app está en español e inglés. Se abre en el idioma del dispositivo y se cambia en Ayuda (?) → Idioma · Language.
+- Los textos se escriben en español en el código con `$t('…')`; la traducción está en `src/i18n/en.ts`. Una prueba avisa si falta alguna.

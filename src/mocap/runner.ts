@@ -6,6 +6,7 @@ import { builtinLift, landmarksToJoints, writeTrack } from '../engine/motion';
 import { viewport } from '../ui/ViewportView';
 import type { SceneObject } from '../engine/types';
 import { store } from '../store/store';
+import { $t } from '../i18n';
 
 interface PoseResults { poseWorldLandmarks?: Landmark[] }
 interface PoseInstance {
@@ -25,14 +26,14 @@ function loadScript(): Promise<void> {
     const s = document.createElement('script');
     s.src = BASE + 'pose.js';
     s.onload = () => res();
-    s.onerror = () => rej(new Error('No se pudo cargar el detector de poses.'));
+    s.onerror = () => rej(new Error($t('No se pudo cargar el detector de poses.')));
     document.head.append(s);
   });
 }
 
 const once = (el: HTMLElement, ev: string) => new Promise<void>((res, rej) => {
   const ok = () => { el.removeEventListener('error', bad); res(); };
-  const bad = () => { el.removeEventListener(ev, ok); rej(new Error('El navegador no puede leer este video. Prueba con un MP4.')); };
+  const bad = () => { el.removeEventListener(ev, ok); rej(new Error($t('El navegador no puede leer este video. Prueba con un MP4.'))); };
   el.addEventListener(ev, ok, { once: true });
   el.addEventListener('error', bad, { once: true });
 });
@@ -41,8 +42,8 @@ export interface MocapResult { frames: number; detected: number; keys: number }
 
 /** Captura el movimiento del video y lo escribe en el personaje desde el tiempo actual. */
 export async function captureFromVideo(file: File, o: SceneObject, onProgress: (f: number, text: string) => void, opts: { ground: boolean } = { ground: true }): Promise<MocapResult> {
-  if (o.type === 'modelo' && !viewport?.hasHumanoid(o.id)) throw new Error('No se reconoció el esqueleto de este modelo. Funciona con modelos humanoides de VRoid, Mixamo o Blender.');
-  onProgress(0, 'Cargando el detector de poses…');
+  if (o.type === 'modelo' && !viewport?.hasHumanoid(o.id)) throw new Error($t('No se reconoció el esqueleto de este modelo. Funciona con modelos humanoides de VRoid, Mixamo o Blender.'));
+  onProgress(0, $t('Cargando el detector de poses…'));
   await loadScript();
   const pose = new window.Pose!({ locateFile: (f) => BASE + f });
   pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
@@ -58,7 +59,7 @@ export async function captureFromVideo(file: File, o: SceneObject, onProgress: (
     await once(video, 'loadeddata');
     const p = store.project, t0 = store.time;
     const span = Math.min(video.duration || 0, p.duration - t0);
-    if (span <= 0) throw new Error('No queda tiempo en la animación después del cabezal. Mueve el cabezal más atrás.');
+    if (span <= 0) throw new Error($t('No queda tiempo en la animación después del cabezal. Mueve el cabezal más atrás.'));
     const step = 2 / p.fps; // una muestra cada 2 fotogramas
     const count = Math.max(1, Math.floor(span / step) + 1);
     const raw: (Landmark[] | null)[] = [], times: number[] = [];
@@ -69,7 +70,7 @@ export async function captureFromVideo(file: File, o: SceneObject, onProgress: (
       await pose.send({ image: video });
       raw.push(last);
       times.push(t0 + i * step);
-      onProgress((i + 1) / count, `Analizando el video… ${i + 1} de ${count}`);
+      onProgress((i + 1) / count, $t('Analizando el video… {v0} de {v1}', { v0: i + 1, v1: count }));
     }
     const smooth = smoothFrames(raw);
     let poses: (BonePose | null)[], lift: (number | null)[];
@@ -77,7 +78,7 @@ export async function captureFromVideo(file: File, o: SceneObject, onProgress: (
       poses = smooth.map((lm) => (lm ? poseToBones(lm) : null));
       lift = poses.map((b) => (b ? builtinLift(b) : null));
     } else {
-      onProgress(1, 'Adaptando el movimiento a tu personaje…');
+      onProgress(1, $t('Adaptando el movimiento a tu personaje…'));
       const r = viewport!.retargetFrames(o, smooth.map((lm) => (lm ? landmarksToJoints(lm) : null)));
       poses = r.poses; lift = r.lift;
     }

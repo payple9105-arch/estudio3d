@@ -6,6 +6,7 @@ import { animatedKeys, moveKeys, snap, valueAt } from '../engine/evaluate';
 import { keyLabel, parseBoneKey } from '../engine/objects';
 import type { Key, SceneObject } from '../engine/types';
 import { store, useStore, useTime } from '../store/store';
+import { $t } from '../i18n';
 
 const H = 190, PAD = 14;
 type Drag = { kind: 'key'; key: Key; moved: boolean } | { kind: 'h1' | 'h2'; key: Key; next: Key; moved: boolean };
@@ -29,7 +30,7 @@ export function CurveEditor({ o }: { o: SceneObject }) {
   let numeric = animatedKeys(o).filter((k) => typeof o.tracks[k][0].v === 'number');
   if (s.bone) numeric = numeric.filter((k) => parseBoneKey(k)?.bone === s.bone);
   const k = s.curveKey && numeric.includes(s.curveKey) ? s.curveKey : numeric[0];
-  if (!k) return <div className="empty" ref={wrap}>Este objeto no tiene valores animados todavía. Crea claves y aquí verás sus curvas.</div>;
+  if (!k) return <div className="empty" ref={wrap}>{$t('Este objeto no tiene valores animados todavía. Crea claves y aquí verás sus curvas.')}</div>;
 
   const tr = o.tracks[k];
   const N = 200, samples = Array.from({ length: N + 1 }, (_, i) => Number(valueAt(o, k, (i / N) * d)));
@@ -91,12 +92,12 @@ export function CurveEditor({ o }: { o: SceneObject }) {
   return (
     <div className="curves" ref={wrap}>
       <div className="curve-bar">
-        <select aria-label="Propiedad" value={k} onChange={(e) => store.set('curveKey', e.target.value)}>
+        <select aria-label={$t('Propiedad')} value={k} onChange={(e) => store.set('curveKey', e.target.value)}>
           {numeric.map((x) => <option key={x} value={x}>{keyLabel(x)}</option>)}
         </select>
-        <span className="note">Arrastra un punto para cambiar su tiempo y valor. Con la curva «Personalizada» aparecen dos manijas que dan forma al tramo.</span>
+        <span className="note">{$t('Arrastra un punto para cambiar su tiempo y valor. Con la curva «Personalizada» aparecen dos manijas que dan forma al tramo.')}</span>
       </div>
-      <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Curva de ${keyLabel(k)}`}
+      <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={$t('Curva de {v0}', { v0: keyLabel(k) })}
         onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <line x1={PAD} x2={w - PAD} y1={Y(0)} y2={Y(0)} className="c-zero" />
         <path d={path} className="c-line" />
@@ -105,8 +106,8 @@ export function CurveEditor({ o }: { o: SceneObject }) {
           <g className="c-handles">
             <line x1={X(a.t)} y1={Y(Number(a.v))} x2={h1.x} y2={h1.y} />
             <line x1={X(b.t)} y1={Y(Number(b.v))} x2={h2.x} y2={h2.y} />
-            <circle cx={h1.x} cy={h1.y} r={7} className="c-h" onPointerDown={(e) => start(e, { kind: 'h1', key: a, next: b, moved: false })}><title>Manija de salida</title></circle>
-            <circle cx={h2.x} cy={h2.y} r={7} className="c-h" onPointerDown={(e) => start(e, { kind: 'h2', key: a, next: b, moved: false })}><title>Manija de llegada</title></circle>
+            <circle cx={h1.x} cy={h1.y} r={7} className="c-h" onPointerDown={(e) => start(e, { kind: 'h1', key: a, next: b, moved: false })}><title>{$t('Manija de salida')}</title></circle>
+            <circle cx={h2.x} cy={h2.y} r={7} className="c-h" onPointerDown={(e) => start(e, { kind: 'h2', key: a, next: b, moved: false })}><title>{$t('Manija de llegada')}</title></circle>
           </g>
         )}
         {tr.map((key) => (
@@ -120,7 +121,7 @@ export function CurveEditor({ o }: { o: SceneObject }) {
       </svg>
       {a && b && a.e !== 'bezier' && (
         <div className="btns" style={{ marginTop: 6 }}>
-          <button onClick={() => store.commit(() => { a.e = 'bezier'; a.h ??= [...DEFAULT_HANDLES]; })}>Editar este tramo con manijas</button>
+          <button onClick={() => store.commit(() => { a.e = 'bezier'; a.h ??= [...DEFAULT_HANDLES]; })}>{$t('Editar este tramo con manijas')}</button>
         </div>
       )}
     </div>

@@ -16,6 +16,7 @@ import { PostFX } from './post';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { instantiate, loadAsset, type ModelInstance } from './modelLoader';
 import { renderMix, setExportingAudio, startExportSource } from '../audio/audio';
+import { $t } from '../i18n';
 
 const R = Math.PI / 180;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -46,10 +47,10 @@ interface NodeData {
 
 /** Cadenas de IK del personaje incluido: [hueso superior, hueso inferior, punta en el inferior]. */
 export const IK_LIMBS: Record<string, { label: string; chain: [string, string]; tip: [number, number, number] }> = {
-  manoI: { label: 'Mano izq.', chain: ['brazoI', 'antebrazoI'], tip: [0, -0.3, 0] },
-  manoD: { label: 'Mano der.', chain: ['brazoD', 'antebrazoD'], tip: [0, -0.3, 0] },
-  pieI: { label: 'Pie izq.', chain: ['musloI', 'piernaI'], tip: [0, -0.45, 0] },
-  pieD: { label: 'Pie der.', chain: ['musloD', 'piernaD'], tip: [0, -0.45, 0] },
+  manoI: { label: $t('Mano izq.'), chain: ['brazoI', 'antebrazoI'], tip: [0, -0.3, 0] },
+  manoD: { label: $t('Mano der.'), chain: ['brazoD', 'antebrazoD'], tip: [0, -0.3, 0] },
+  pieI: { label: $t('Pie izq.'), chain: ['musloI', 'piernaI'], tip: [0, -0.45, 0] },
+  pieD: { label: $t('Pie der.'), chain: ['musloD', 'piernaD'], tip: [0, -0.45, 0] },
 };
 
 const SHORT_SIDE: Record<VideoRes, number> = { hd: 720, fullhd: 1080, '4k': 2160 };
@@ -475,7 +476,7 @@ export class Viewport {
       return { poses: [], lift: frames.map(() => null) };
     }
     const rig = d?.rig;
-    if (!rig) throw new Error('No se reconoció el esqueleto de este modelo como humanoide.');
+    if (!rig) throw new Error($t('No se reconoció el esqueleto de este modelo como humanoide.'));
     const poses: (BonePose | null)[] = [], lift: (number | null)[] = [];
     for (const j of frames) {
       if (!j) { poses.push(null); lift.push(null); continue; }
