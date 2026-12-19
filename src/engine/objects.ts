@@ -70,7 +70,7 @@ export function schema(type: ObjectType): FieldGroup[] {
     case 'sol': return [g('Posición', POS), g('Luz', [f('color', 'Color', 'c'), f('intensity', 'Intensidad', 's', 0, 5, 0.05)])];
     case 'puntual': return [g('Posición', POS), g('Luz', [f('color', 'Color', 'c'), f('intensity', 'Intensidad', 's', 0, 10, 0.1), f('distance', 'Alcance', 's', 0, 40, 0.5)])];
     case 'foco': return [g('Posición', POS), g('Apunta a', TGT), g('Luz', [f('color', 'Color', 'c'), f('intensity', 'Intensidad', 's', 0, 10, 0.1), f('angle', 'Apertura', 's', 5, 80, 1)])];
-    case 'camara': return [g('Posición', POS), g('Mira a', TGT), g('Lente y movimiento', [f('fov', 'Lente (FOV)', 's', 10, 120, 1), f('roll', 'Giro', 'r'), f('shake', 'Temblor', 's', 0, 1, 0.01)])];
+    case 'camara': return [g('Posición', POS), g('Mira a', TGT), g('Lente y movimiento', [f('fov', 'Lente (FOV)', 's', 10, 120, 1), f('roll', 'Giro', 'r'), f('shake', 'Temblor', 's', 0, 1, 0.01), f('focus', 'Foco (m, 0 = objetivo)', 's', 0, 30, 0.1)])];
     case 'particulas': return [g('Posición del emisor', POS), g('Emisión', [f('rate', 'Cantidad/s', 's', 0, 200, 1), f('speed', 'Velocidad', 's', 0, 10, 0.1), f('life', 'Vida (s)', 's', 0.2, 5, 0.1), f('gravity', 'Gravedad', 's', -10, 10, 0.1), f('spread', 'Dispersión', 's', 0, 180, 1), f('area', 'Área', 's', 0, 10, 0.1), f('size', 'Tamaño', 's', 0.02, 1.5, 0.01), f('color', 'Color inicial', 'c'), f('color2', 'Color final', 'c')]),
       g('Mezcla', [fixed(f('blend', 'Tipo', 'o'), [[0, 'Brillo (fuego, magia)'], [1, 'Normal (humo, nieve)']])])];
     case 'lineas': return [g('Líneas de velocidad (se ven por la cámara)', [f('intensity', 'Intensidad', 's', 0, 1, 0.01), f('count', 'Cantidad', 's', 10, 200, 1), f('inner', 'Centro libre', 's', 0, 0.9, 0.01), f('speed', 'Parpadeo/s', 's', 1, 30, 1), f('color', 'Color', 'c')])];
@@ -129,7 +129,7 @@ export function defaults(type: ObjectType): Record<string, Value> {
     case 'sol': return { px: 4, py: 8, pz: 5, color: '#ffffff', intensity: 1.3 };
     case 'puntual': return { px: 0, py: 2, pz: 1, color: '#ffb36b', intensity: 2, distance: 10 };
     case 'foco': return { px: 3, py: 5, pz: 2, tx: 0, ty: 0, tz: 0, color: '#ffffff', intensity: 3, angle: 30 };
-    case 'camara': return { px: 6, py: 3, pz: 8, tx: 0, ty: 1, tz: 0, fov: 45, roll: 0, shake: 0 };
+    case 'camara': return { px: 6, py: 3, pz: 8, tx: 0, ty: 1, tz: 0, fov: 45, roll: 0, shake: 0, focus: 0 };
     case 'particulas': return { px: 0, py: 0.1, pz: 0, rate: 40, speed: 2.5, life: 1.6, gravity: -3, spread: 30, area: 0, size: 0.12, color: '#ffd27a', color2: '#ffd27a', blend: 0 };
     case 'lineas': return { px: 0, py: 2.5, pz: 0, intensity: 0.8, count: 80, inner: 0.45, speed: 12, color: '#ffffff' };
     default: return base;

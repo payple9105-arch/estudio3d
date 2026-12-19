@@ -45,6 +45,17 @@ export interface Cut { t: number; cam: string }
 
 export type RenderStyle = 'real' | 'anime';
 
+/** Acabado de imagen (posprocesado). */
+export interface PostSettings {
+  on: boolean;
+  bloom: number; bloomThreshold: number; bloomRadius: number;  // brillo
+  dof: boolean; aperture: number;                              // profundidad de campo (foco en cada cámara)
+  exposure: number; contrast: number; saturation: number; warmth: number;
+  vignette: number; grain: number;
+  trail: number;                                               // estela de movimiento 0..1
+  env: 'none' | 'estudio';                                     // luz de ambiente para materiales realistas
+}
+
 export type VideoFormat = '16:9' | '9:16' | '1:1';
 
 export interface Project {
@@ -63,5 +74,6 @@ export interface Project {
   outline: number;      // grosor del contorno en estilo anime (0 = sin contorno)
   outlineColor: string;
   audio: AudioTrack | null;
+  post: PostSettings;
   objects: SceneObject[];
 }

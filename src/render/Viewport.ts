@@ -8,6 +8,8 @@ import { BONES, boneKey, isMesh, morphKey } from '../engine/objects';
 import type { Project, SceneObject, VideoFormat } from '../engine/types';
 import { store } from '../store/store';
 import { solveIK } from './ik';
+import { PostFX } from './post';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { instantiate, loadAsset, type ModelInstance } from './modelLoader';
 import { renderMix, setExportingAudio, startExportSource } from '../audio/audio';
 
@@ -73,6 +75,12 @@ export class Viewport {
   private attachedTo = '';
   private gizmoDragging = false;
   private curT = 0;
+  private post: PostFX | null = null;
+  private envTex: THREE.Texture | null = null;
+  private lastDrawT = 0;
+  /** Calidad: 1 = completa; baja sola si el dispositivo va lento (solo en el editor, nunca al exportar). */
+  quality = 1;
+  private slowFrames = 0;
 
   constructor(private host: HTMLElement) {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }));
@@ -322,6 +330,13 @@ export class Viewport {
   private apply(p: Project, t: number, hideHelpers: boolean) {
     this.curT = t;
     this.scene.background = new THREE.Color(p.bg);
+    const wantEnv = p.post?.env === 'estudio' && p.style !== 'anime';
+    if (wantEnv && !this.envTex) {
+      const pm = new THREE.PMREMGenerator(this.renderer);
+      this.envTex = pm.fromScene(new RoomEnvironment(this.renderer), 0.04).texture;
+      pm.dispose();
+    }
+    this.scene.environment = wantEnv ? this.envTex : null;
     this.ground.material.color.set(p.ground);
     this.hemi.intensity = p.amb * Math.PI;
     this.grid.visible = p.grid && !hideHelpers;
@@ -599,7 +614,10 @@ export class Viewport {
   private resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h || this.exporting) return;
+    const ratio = Math.min(2, devicePixelRatio) * this.quality;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    this.post?.setSize(w, h, ratio);
     this.edCam.aspect = w / h;
     this.edCam.updateProjectionMatrix();
   }
@@ -609,18 +627,45 @@ export class Viewport {
   }
 
   /** Dibuja con contorno anime o normal. */
-  private draw(cam: THREE.Camera) {
+  private outlineFor(p: Project): OutlineEffect | null {
+    if (p.style !== 'anime' || p.outline <= 0) return null;
+    const key = `${p.outline}|${p.outlineColor}`;
+    if (!this.outline || key !== this.outlineKey) {
+      const c = new THREE.Color(p.outlineColor);
+      this.outline = new OutlineEffect(this.renderer, { defaultThickness: p.outline, defaultColor: [c.r, c.g, c.b], defaultAlpha: 1 });
+      this.outlineKey = key;
+    }
+    return this.outline;
+  }
+
+  /** Distancia de enfoque: la del campo «Foco» de la cámara o, si es 0, la distancia a su objetivo. */
+  private focusFor(cam: THREE.PerspectiveCamera, t: number) {
+    if (cam === this.edCam) return this.edCam.position.distanceTo(this.orbit.target);
+    const o = store.obj(cam.userData.oid as string);
+    const f = o ? num(o, 'focus', t) : 0;
+    if (f > 0) return f;
+    return o ? cam.position.distanceTo(new THREE.Vector3(num(o, 'tx', t), num(o, 'ty', t), num(o, 'tz', t))) : 5;
+  }
+
+  /** Dibuja con el acabado (posprocesado), con contorno anime o normal. */
+  private draw(cam: THREE.Camera, t = this.curT) {
     const p = store.project;
     this.updateLines(cam === this.edCam ? null : cam);
-    if (p.style === 'anime' && p.outline > 0) {
-      const key = `${p.outline}|${p.outlineColor}`;
-      if (!this.outline || key !== this.outlineKey) {
-        const c = new THREE.Color(p.outlineColor);
-        this.outline = new OutlineEffect(this.renderer, { defaultThickness: p.outline, defaultColor: [c.r, c.g, c.b], defaultAlpha: 1 });
-        this.outlineKey = key;
+    const outline = this.outlineFor(p);
+    if (p.post?.on && (cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      if (!this.post) {
+        this.post = new PostFX(this.renderer, this.scene, cam as THREE.PerspectiveCamera);
+        const size = this.renderer.getSize(new THREE.Vector2());
+        this.post.setSize(size.x, size.y, this.renderer.getPixelRatio());
       }
-      this.outline.render(this.scene, cam);
-    } else this.renderer.render(this.scene, cam);
+      if (Math.abs(t - this.lastDrawT) > 0.25) this.post.resetTrail();
+      this.lastDrawT = t;
+      this.post.render(cam as THREE.PerspectiveCamera, p.post, outline, this.focusFor(cam as THREE.PerspectiveCamera, t), Math.floor(t * 24) / 24);
+      return;
+    }
+    this.lastDrawT = t;
+    if (outline) outline.render(this.scene, cam);
+    else this.renderer.render(this.scene, cam);
   }
 
   private frame = (now: number) => {
@@ -642,6 +687,9 @@ export class Viewport {
       return;
     }
 
+    // Calidad automática: si el dispositivo no llega a ~30 fps varias veces seguidas, baja la resolución del editor.
+    if (dt > 1 / 28) this.slowFrames++; else this.slowFrames = Math.max(0, this.slowFrames - 1);
+    if (this.slowFrames > 45 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality - 0.25); this.slowFrames = 0; this.resize(); }
     store.tick(dt);
     this.apply(p, store.time, store.viewCam);
     this.updateGizmo();
@@ -666,10 +714,11 @@ export class Viewport {
     this.gizmo.detach(); this.attachedTo = ''; this.ikTarget.visible = false;
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
+    this.post?.setSize(w, h, 1);
+    this.post?.resetTrail();
   }
   private endExport() {
     this.exporting = null;
-    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
     this.resize();
   }
 

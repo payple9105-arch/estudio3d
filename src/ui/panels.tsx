@@ -11,6 +11,8 @@ import { blankProject, sampleProject } from '../engine/sample';
 import type { ObjectType, Project, RenderStyle, SceneObject, VideoFormat } from '../engine/types';
 import { clipNames, collectBones, collectMorphs, MODEL_ACCEPT, parseModel, rememberParsed } from '../render/modelLoader';
 import { applyParticlePreset, PARTICLE_PRESETS } from '../engine/effects';
+import { POST_PRESETS } from '../engine/look';
+import type { PostSettings } from '../engine/types';
 import { guessMouthMorph, mouthCurve, writeMouthKeys } from '../engine/lipsync';
 import { bakePhysics } from '../engine/physics';
 import { decodeAsset, monoSamples } from '../audio/audio';
@@ -390,6 +392,57 @@ function LipSyncSection({ o }: { o: SceneObject }) {
   );
 }
 
+// ---------------- Acabado de imagen ----------------
+const POST_SLIDERS: [keyof PostSettings, string, number, number, number][] = [
+  ['bloom', 'Brillo', 0, 2, 0.05], ['bloomThreshold', 'Umbral brillo', 0, 1, 0.01], ['bloomRadius', 'Halo', 0, 1, 0.01],
+  ['exposure', 'Exposición', 0.3, 2, 0.01], ['contrast', 'Contraste', 0.5, 1.8, 0.01], ['saturation', 'Saturación', 0, 2, 0.01],
+  ['warmth', 'Calidez', -1, 1, 0.01], ['vignette', 'Viñeta', 0, 1, 0.01], ['grain', 'Grano', 0, 1, 0.01], ['trail', 'Estela', 0, 1, 0.01],
+];
+
+function PostSection() {
+  const s = useStore();
+  const p = s.project, ps = p.post;
+  const live = (fn: () => void) => { store.begin(); fn(); store.emit(); };
+  const set = <K extends keyof PostSettings>(k: K, v: PostSettings[K]) => store.commit((pp) => { pp.post = { ...pp.post, [k]: v }; });
+  return (
+    <>
+      <div className="sec">Acabado de imagen</div>
+      <label className="check"><input type="checkbox" checked={ps.on} onChange={(e) => set('on', e.target.checked)} />Activar acabado (brillo, color, foco y más)</label>
+      <div className="btns">
+        {Object.entries(POST_PRESETS).map(([k, pr]) => (
+          <button key={k} onClick={() => store.commit((pp) => { pp.post = { ...pp.post, ...pr.p }; })}>{pr.label}</button>
+        ))}
+      </div>
+      {ps.on && (
+        <>
+          {POST_SLIDERS.map(([k, l, mn, mx, st]) => (
+            <label className="f w" key={k}><span>{l}</span>
+              <input type="range" min={mn} max={mx} step={st} value={Number(ps[k])}
+                onChange={(e) => live(() => { (p.post as unknown as Record<string, number>)[k] = Number(e.target.value); })}
+                onPointerUp={() => store.end()} onBlur={() => store.end()} />
+              <output>{Number(ps[k]).toFixed(2)}</output><span />
+            </label>
+          ))}
+          <label className="check"><input type="checkbox" checked={ps.dof} onChange={(e) => set('dof', e.target.checked)} />Profundidad de campo (fondo desenfocado)</label>
+          {ps.dof && (
+            <label className="f w"><span>Desenfoque</span>
+              <input type="range" min={0} max={2} step={0.01} value={ps.aperture}
+                onChange={(e) => live(() => { p.post.aperture = Number(e.target.value); })} onPointerUp={() => store.end()} onBlur={() => store.end()} />
+              <output>{ps.aperture.toFixed(2)}</output><span />
+            </label>
+          )}
+          <p className="note">El punto de foco se ajusta en cada cámara (campo «Foco») y se puede animar.</p>
+        </>
+      )}
+      <label className="f"><span>Ambiente</span>
+        <select value={ps.env} onChange={(e) => set('env', e.target.value as PostSettings['env'])}>
+          <option value="estudio">Luz de estudio (reflejos realistas)</option><option value="none">Sin luz de ambiente</option>
+        </select><span />
+      </label>
+    </>
+  );
+}
+
 // ---------------- Escena ----------------
 function ScenePanel() {
   const s = useStore();
@@ -503,6 +556,7 @@ function ScenePanel() {
           </label>
         </>
       )}
+      <PostSection />
       <div className="sec">Cámara inicial</div>
       <label className="f"><span>Activa</span>
         <select value={p.cam ?? ''} onChange={(e) => set('cam', e.target.value || null)}>

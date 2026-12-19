@@ -1,4 +1,5 @@
 import { makeObject } from './objects';
+import { DEFAULT_POST } from './look';
 import { rest, walk, wave } from './presets';
 import { setKey } from './evaluate';
 import type { EaseName, Project, RenderStyle } from './types';
@@ -8,7 +9,7 @@ export function blankProject(): Project {
   return {
     v: 1, duration: 6, fps: 30, bg: '#1d2330', ground: '#2b313d', amb: 0.55,
     shadow: true, grid: true, fmt: '16:9', cam: cam.id, cuts: [],
-    style: 'real', outline: 0.004, outlineColor: '#141414', audio: null,
+    style: 'real', outline: 0.004, outlineColor: '#141414', audio: null, post: { ...DEFAULT_POST },
     objects: [makeObject('sol', 'Sol'), cam],
   };
 }
@@ -72,6 +73,7 @@ export function normalizeProject(x: unknown): Project | null {
     grid: o.grid === undefined ? true : Boolean(o.grid),
     cuts: Array.isArray(o.cuts) ? o.cuts.filter((c) => c && typeof c.t === 'number' && typeof c.cam === 'string').sort((a, b) => a.t - b.t) : [],
     style: (o.style === 'anime' ? 'anime' : 'real') as RenderStyle,
+    post: { ...DEFAULT_POST, ...(o.post && typeof o.post === 'object' ? o.post : {}) },
     audio: o.audio && typeof o.audio.asset === 'string'
       ? { asset: o.audio.asset, name: String(o.audio.name ?? 'audio'), offset: Number(o.audio.offset) || 0, volume: o.audio.volume === undefined ? 1 : Number(o.audio.volume) }
       : null,
