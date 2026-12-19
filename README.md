@@ -3,6 +3,19 @@
 App de animación 3D para celular y computadora, hecha con React, TypeScript y Three.js.
 Se instala como app (PWA) y funciona sin conexión.
 
+## Novedades de la versión 0.5 (Fases 5 y 6)
+
+- **Acabado de imagen:** brillo, profundidad de campo (foco animable por cámara), color, viñeta, grano, estela
+  de movimiento y luz de ambiente, con estilos listos (Anime, Cine, Suave, Acción).
+- **Animación precisa:** curvas con manijas, selección múltiple, copiar/pegar (Ctrl+C/V), acciones reutilizables
+  y papel cebolla.
+- **Tus personajes:** la captura de movimiento y las animaciones listas funcionan en modelos de VRoid, Mixamo,
+  Blender o Unity (aunque estén en pose T); pies al suelo; mirar a otro objeto; simulación de pelo y ropa.
+- **Exportación:** video HD, Full HD o 4K; secuencia PNG con fondo transparente; escena animada en .glb.
+- **Cuentas con correo** (sin contraseña), cuota de 500 MB por nube, reportes de errores anónimos,
+  recorrido de bienvenida y ayuda con créditos y licencias.
+- **App Android** construida en GitHub Actions (APK de prueba). Ver `LANZAMIENTO.md` para lo que falta.
+
 ## Novedades de la versión 0.4 (Fase 4)
 
 - **Nube (pestaña Nube):** «Crear mi nube» genera un código secreto; con ese código conectas el celular,
@@ -115,6 +128,8 @@ src/
   pwa.ts      Instalación como app
 public/       Manifest, service worker, iconos y el detector de poses (mediapipe/, licencia Apache-2.0)
 supabase/     Base de datos y función del servidor de la nube
+legal/        Borradores de términos de uso y política de privacidad
+capacitor.config.ts  App nativa (Android/iOS) con Capacitor
 tests/        Pruebas del motor (Vitest)
 ```
 
