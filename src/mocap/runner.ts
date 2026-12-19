@@ -1,6 +1,9 @@
 // Lee un video fotograma a fotograma y detecta la pose con MediaPipe Pose (funciona sin internet:
 // el modelo va incluido en la app, en public/mediapipe).
-import { poseToBones, smoothFrames, writeMocap, type Landmark } from '../engine/mocap';
+import { num } from '../engine/evaluate';
+import { poseToBones, smoothFrames, writeMocap, type BonePose, type Landmark } from '../engine/mocap';
+import { builtinLift, landmarksToJoints, writeTrack } from '../engine/motion';
+import { viewport } from '../ui/ViewportView';
 import type { SceneObject } from '../engine/types';
 import { store } from '../store/store';
 
@@ -37,7 +40,8 @@ const once = (el: HTMLElement, ev: string) => new Promise<void>((res, rej) => {
 export interface MocapResult { frames: number; detected: number; keys: number }
 
 /** Captura el movimiento del video y lo escribe en el personaje desde el tiempo actual. */
-export async function captureFromVideo(file: File, o: SceneObject, onProgress: (f: number, text: string) => void): Promise<MocapResult> {
+export async function captureFromVideo(file: File, o: SceneObject, onProgress: (f: number, text: string) => void, opts: { ground: boolean } = { ground: true }): Promise<MocapResult> {
+  if (o.type === 'modelo' && !viewport?.hasHumanoid(o.id)) throw new Error('No se reconoció el esqueleto de este modelo. Funciona con modelos humanoides de VRoid, Mixamo o Blender.');
   onProgress(0, 'Cargando el detector de poses…');
   await loadScript();
   const pose = new window.Pose!({ locateFile: (f) => BASE + f });
@@ -67,10 +71,24 @@ export async function captureFromVideo(file: File, o: SceneObject, onProgress: (
       times.push(t0 + i * step);
       onProgress((i + 1) / count, `Analizando el video… ${i + 1} de ${count}`);
     }
-    const poses = smoothFrames(raw).map((lm) => (lm ? poseToBones(lm) : null));
+    const smooth = smoothFrames(raw);
+    let poses: (BonePose | null)[], lift: (number | null)[];
+    if (o.type === 'personaje') {
+      poses = smooth.map((lm) => (lm ? poseToBones(lm) : null));
+      lift = poses.map((b) => (b ? builtinLift(b) : null));
+    } else {
+      onProgress(1, 'Adaptando el movimiento a tu personaje…');
+      const r = viewport!.retargetFrames(o, smooth.map((lm) => (lm ? landmarksToJoints(lm) : null)));
+      poses = r.poses; lift = r.lift;
+    }
     const detected = poses.filter(Boolean).length;
     let keys = 0;
-    if (detected) store.commit(() => { keys = writeMocap(p, o, t0, times, poses); });
+    if (detected) store.commit(() => {
+      const basePy = num(o, 'py', t0), sy = num(o, 'sy', t0);
+      if (o.type === 'modelo') o.props.clip = ''; // la captura reemplaza la animación incluida
+      keys = writeMocap(p, o, t0, times, poses);
+      if (opts.ground) writeTrack(p, o, 'py', times, lift.map((l) => (l === null ? null : basePy + l * sy)));
+    });
     return { frames: count, detected, keys };
   } finally {
     URL.revokeObjectURL(url);

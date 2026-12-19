@@ -8,6 +8,8 @@ import { BONES, boneKey, isMesh, morphKey } from '../engine/objects';
 import type { Project, SceneObject, VideoFormat } from '../engine/types';
 import { store } from '../store/store';
 import { solveIK } from './ik';
+import { prepareRig, solveFrame, type Joints, type Rig } from '../engine/retarget';
+import type { BonePose } from '../engine/mocap';
 import { PostFX } from './post';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { instantiate, loadAsset, type ModelInstance } from './modelLoader';
@@ -33,6 +35,9 @@ interface NodeData {
   loadError?: string;
   face?: { mouth: THREE.Mesh; eyes: THREE.Mesh[] };
   lines?: THREE.Mesh;
+  /** Esqueleto humanoide reconocido (modelos importados) y hacia dónde mira la cabeza en su espacio. */
+  rig?: Rig | null;
+  headFwd?: THREE.Vector3;
   /** Copia transparente para el papel cebolla (no se puede seleccionar ni cambia colores). */
   ghost?: { color: number; opacity: number };
 }
@@ -287,11 +292,18 @@ export class Viewport {
       d.model = inst;
       d.bones = inst.bones;
       for (const [n, b] of inst.bones) b.userData.bone = n;
+      if (!d.ghost) {
+        d.rig = prepareRig(inst.root, inst.bones, inst.rest);
+        const hq = d.rig?.restRot.get('head');
+        if (hq) d.headFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(hq.clone().invert());
+      }
       if (d.ghost) this.ghostify(d);
       else inst.root.traverse((c) => { c.userData.oid = o.id; });
       this.attachedTo = '';
+      if (!d.ghost) store.emit(); // el panel muestra ahora las opciones que dependen del esqueleto
     }).catch((e: Error) => {
       d.loadError = e.message;
+      store.emit();
       (ph.material as THREE.MeshBasicMaterial).color.set(0xff4b3e);
     });
   }
@@ -404,6 +416,7 @@ export class Viewport {
       if (ty === 'modelo' && d.model) this.poseModel(o, d.model, t);
       if (ty === 'modelo' && d.model) this.applyMorphs(o, d.model, t);
       if (d.bones) this.applyBoneDeltas(o, d.bones, t);
+      if (d.bones && !ghost) this.applyLookAt(o, d, t);
       if (d.light) {
         d.light.color.set(s('color')); d.light.intensity = n('intensity') * Math.PI;
         if (d.light instanceof THREE.PointLight) { d.light.distance = n('distance'); d.light.decay = 1.2; (d.marker?.material as THREE.MeshBasicMaterial | undefined)?.color.set(s('color')); }
@@ -419,6 +432,99 @@ export class Viewport {
       }
       if (ty === 'particulas' && d.points) this.particles(o, d.points, t);
     }
+  }
+
+  // ---------- mirar a un objeto ----------
+  private applyLookAt(o: SceneObject, d: NodeData, t: number) {
+    const targetId = String(o.props.mirar ?? '');
+    if (!targetId) return;
+    const w = Math.min(1, Math.max(0, num(o, 'mirarPeso', t)));
+    const target = this.nodes.get(targetId), tObj = store.obj(targetId);
+    if (!target || !tObj || w <= 0) return;
+    const head = o.type === 'personaje' ? d.bones?.get('cabeza') : d.rig?.map.head ? d.bones?.get(d.rig.map.head) : undefined;
+    const fwdLocal = o.type === 'personaje' ? new THREE.Vector3(0, 0, 1) : d.headFwd;
+    if (!head || !fwdLocal || !head.parent) return;
+    d.root.updateMatrixWorld(true);
+    const hq = head.getWorldQuaternion(new THREE.Quaternion()), hp = head.getWorldPosition(new THREE.Vector3());
+    const tp = target.root.getWorldPosition(new THREE.Vector3());
+    if (tObj.type === 'personaje' || tObj.type === 'modelo') tp.y += 1.5 * num(tObj, 'sy', t);
+    const f = fwdLocal.clone().applyQuaternion(hq).normalize(), dir = tp.sub(hp).normalize();
+    const rot = new THREE.Quaternion().setFromUnitVectors(f, dir);
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(rot.w))), max = THREE.MathUtils.degToRad(75);
+    const k = w * (angle > max ? max / angle : 1);
+    const turn = new THREE.Quaternion().slerp(rot, k);
+    const parentQ = head.parent.getWorldQuaternion(new THREE.Quaternion());
+    head.quaternion.copy(parentQ.invert().multiply(turn.multiply(hq)));
+  }
+
+  // ---------- adaptar poses y simular pelo y ropa (modelos importados) ----------
+  /** ¿El modelo tiene un esqueleto humanoide reconocido? */
+  hasHumanoid(id: string) { return !!this.nodes.get(id)?.rig; }
+
+  /** Convierte articulaciones (por fotograma) en giros de los huesos del objeto y corrección de altura de pies. */
+  retargetFrames(o: SceneObject, frames: (Joints | null)[]): { poses: (BonePose | null)[]; lift: (number | null)[] } {
+    const d = this.nodes.get(o.id);
+    if (o.type === 'personaje') {
+      return { poses: [], lift: frames.map(() => null) };
+    }
+    const rig = d?.rig;
+    if (!rig) throw new Error('No se reconoció el esqueleto de este modelo como humanoide.');
+    const poses: (BonePose | null)[] = [], lift: (number | null)[] = [];
+    for (const j of frames) {
+      if (!j) { poses.push(null); lift.push(null); continue; }
+      const r = solveFrame(rig, j);
+      poses.push(r.pose);
+      lift.push(rig.restFootY - r.footY);
+    }
+    return { poses, lift };
+  }
+
+  /** Huesos de pelo, ropa y accesorios que se pueden simular. */
+  secondaryBones(id: string): string[] {
+    const d = this.nodes.get(id);
+    if (!d?.bones) return [];
+    const mapped = new Set(Object.values(d.rig?.map ?? {}));
+    const re = /(hair|kami|skirt|ribbon|tail|cape|bust|breast|J_Sec|cloth|coat|sode|scarf|ahoge|ponytail|twin|sleeve|cloak|hood|tie)/i;
+    return [...d.bones].filter(([n, b]) => re.test(n) && !mapped.has(n) && b.children.some((c) => (c as THREE.Bone).isBone)).map(([n]) => n);
+  }
+
+  /** Simula pelo y ropa con resortes y devuelve, por hueso, su giro extra en cada fotograma. */
+  bakeSprings(o: SceneObject, names: string[], stiffness: number, weight: number): { times: number[]; poses: BonePose[] } {
+    const d = this.nodes.get(o.id);
+    if (!d?.bones) return { times: [], poses: [] };
+    const p = store.project, frames = Math.round(p.duration * p.fps);
+    const list = names.map((n) => d.bones!.get(n)!).filter(Boolean);
+    const child = new Map(list.map((b) => [b, (b.children.find((c) => (c as THREE.Bone).isBone) as THREE.Object3D).position.clone()]));
+    const state = new Map<THREE.Object3D, { cur: THREE.Vector3; prev: THREE.Vector3 }>();
+    const times: number[] = [], poses: BonePose[] = [];
+    const drag = 0.35, R2D = 180 / Math.PI;
+    for (let f = 0; f <= frames; f++) {
+      const t = f / p.fps;
+      this.applyObject(o, d, t);
+      d.root.updateMatrixWorld(true);
+      const pose: BonePose = {};
+      list.forEach((b, i) => {
+        const head = b.getWorldPosition(new THREE.Vector3());
+        const restTail = b.localToWorld(child.get(b)!.clone());
+        const len = restTail.distanceTo(head) || 0.01;
+        let st = state.get(b);
+        if (!st) { st = { cur: restTail.clone(), prev: restTail.clone() }; state.set(b, st); }
+        const vel = st.cur.clone().sub(st.prev).multiplyScalar(1 - drag);
+        const next = st.cur.clone().add(vel).add(restTail.clone().sub(st.cur).multiplyScalar(stiffness)).add(new THREE.Vector3(0, -weight * len * 0.25, 0));
+        next.sub(head).setLength(len).add(head);
+        st.prev.copy(st.cur); st.cur.copy(next);
+        const rot = new THREE.Quaternion().setFromUnitVectors(restTail.sub(head).normalize(), next.clone().sub(head).normalize());
+        const wq = b.getWorldQuaternion(new THREE.Quaternion()), pq = b.parent!.getWorldQuaternion(new THREE.Quaternion());
+        b.quaternion.copy(pq.invert().multiply(rot.multiply(wq)));
+        b.updateMatrixWorld(true);
+        const base = (b.userData.base as THREE.Quaternion | undefined) ?? new THREE.Quaternion();
+        const e = new THREE.Euler().setFromQuaternion(base.clone().invert().multiply(b.quaternion), 'XYZ');
+        pose[names[i]] = [e.x * R2D, e.y * R2D, e.z * R2D].map((v) => Math.round(v * 10) / 10) as [number, number, number];
+      });
+      times.push(t);
+      poses.push(pose);
+    }
+    return { times, poses };
   }
 
   // ---------- papel cebolla ----------

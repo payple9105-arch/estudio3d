@@ -3,8 +3,10 @@ import { listAssets, type AssetInfo } from '../storage/idb';
 import { cloudLibrary, fetchCloudAsset, useCloud } from '../cloud/sync';
 import type { CloudAsset } from '../cloud/api';
 import { captureFromVideo } from '../mocap/runner';
+import { presetFrames, writeTrack } from '../engine/motion';
+import { writeMocap } from '../engine/mocap';
 import { CloudPanel } from './CloudPanel';
-import { findKey, removeKey, setKey, setProp, snap, valueAt } from '../engine/evaluate';
+import { findKey, num, removeKey, setKey, setProp, snap, valueAt } from '../engine/evaluate';
 import { boneKey, boneLabel, bonesOf, isMesh, makeObject, morphKey, schema, TYPE_LABELS, uid, type Field } from '../engine/objects';
 import { PRESETS, type PresetName } from '../engine/presets';
 import { blankProject, sampleProject } from '../engine/sample';
@@ -141,16 +143,66 @@ function LibrarySection() {
   );
 }
 
+// ---------------- Mirar a ----------------
+function LookAtSection({ o, t }: { o: SceneObject; t: number }) {
+  const s = useStore();
+  const others = s.project.objects.filter((x) => x.id !== o.id && x.type !== 'sol');
+  const target = String(o.props.mirar ?? '');
+  return (
+    <>
+      <div className="sec">Mirar a</div>
+      <label className="f"><span>Objeto</span>
+        <select value={target} aria-label="Objeto al que mira" onChange={(e) => store.commit(() => { o.props.mirar = e.target.value; if (o.props.mirarPeso === undefined) o.props.mirarPeso = 1; })}>
+          <option value="">Nadie (cabeza libre)</option>
+          {others.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select><span />
+      </label>
+      {target && <FieldRow o={o} t={t} f={{ key: 'mirarPeso', label: 'Fuerza', kind: 's', min: 0, max: 1, step: 0.01 }} />}
+      {target && <p className="note">La cabeza sigue al objeto (hasta 75°). Anima la fuerza para que deje de mirar.</p>}
+    </>
+  );
+}
+
+// ---------------- Pelo y ropa ----------------
+function SpringSection({ o }: { o: SceneObject }) {
+  const [stiff, setStiff] = useState(0.2);
+  const [weight, setWeight] = useState(0.4);
+  const [msg, setMsg] = useState('');
+  const names = viewport?.secondaryBones(o.id) ?? [];
+  if (!names.length) return null;
+  const run = () => {
+    const p = store.project;
+    store.begin();
+    // Se borra la simulación anterior para partir de la pose sin pelo ni ropa.
+    for (const n of names) for (const a of ['x', 'y', 'z'] as const) delete o.tracks[boneKey(n, a)];
+    const r = viewport!.bakeSprings(o, names, stiff, weight);
+    const keys = writeMocap(p, o, 0, r.times, r.poses);
+    store.end();
+    setMsg(`Listo: ${names.length} huesos de pelo y ropa simulados (${keys} claves).`);
+  };
+  return (
+    <>
+      <div className="sec">Pelo y ropa</div>
+      <p className="note" style={{ marginTop: 0 }}>Este modelo tiene {names.length} huesos de pelo, falda o accesorios. Simúlalos después de animar el cuerpo: se mueven con inercia.</p>
+      <label className="f w"><span>Rigidez</span><input type="range" min={0.03} max={0.6} step={0.01} value={stiff} onChange={(e) => setStiff(Number(e.target.value))} /><output>{stiff.toFixed(2)}</output><span /></label>
+      <label className="f w"><span>Peso</span><input type="range" min={0} max={1} step={0.01} value={weight} onChange={(e) => setWeight(Number(e.target.value))} /><output>{weight.toFixed(2)}</output><span /></label>
+      <div className="btns"><button className="pri" onClick={run}>Simular pelo y ropa</button></div>
+      {msg && <p className="note">{msg}</p>}
+    </>
+  );
+}
+
 // ---------------- Captura de movimiento ----------------
 function MocapSection({ o }: { o: SceneObject }) {
   const [prog, setProg] = useState<{ f: number; text: string } | null>(null);
   const [msg, setMsg] = useState('');
+  const [ground, setGround] = useState(true);
   const run = async () => {
     const f = await pickFile('video/*,.mp4,.mov,.webm');
     if (!f) return;
     setMsg('');
     try {
-      const r = await captureFromVideo(f, o, (fr, text) => setProg({ f: fr, text }));
+      const r = await captureFromVideo(f, o, (fr, text) => setProg({ f: fr, text }), { ground });
       setMsg(r.detected
         ? `Listo: se detectó el cuerpo en ${r.detected} de ${r.frames} momentos del video y se crearon ${r.keys} claves.`
         : 'No se detectó ninguna persona en el video. Graba de cuerpo entero, de frente y con buena luz.');
@@ -161,6 +213,7 @@ function MocapSection({ o }: { o: SceneObject }) {
     <>
       <div className="sec">Captura de movimiento desde video</div>
       <p className="note" style={{ marginTop: 0 }}>Graba a una persona de cuerpo entero, de frente y con buena luz. El movimiento se copia al personaje desde el tiempo actual. El video no sale de tu dispositivo.</p>
+      <label className="check"><input type="checkbox" checked={ground} onChange={(e) => setGround(e.target.checked)} />Pies al suelo (sube o baja al personaje para que no flote ni se hunda)</label>
       <div className="btns"><button className="pri" onClick={run} disabled={!!prog}>Elegir video</button></div>
       {prog && <div className="prog"><span>{prog.text}</span><div className="bar"><b style={{ width: `${prog.f * 100}%` }} /></div></div>}
       {msg && <p className="note">{msg}</p>}
@@ -238,7 +291,20 @@ function PropsPanel() {
   const o = s.selected;
   if (!o) return <div className="pane"><p className="note">Selecciona un objeto en el visor o en la lista de Objetos.</p></div>;
   const p = s.project, bones = bonesOf(o);
-  const runPreset = (name: PresetName) => store.commit(() => PRESETS[name].run(p, o, snap(p, store.time)));
+  const runPreset = (name: PresetName) => {
+    if (o.type === 'personaje') { store.commit(() => PRESETS[name].run(p, o, snap(p, store.time))); return; }
+    // En un modelo importado: se corre en el personaje incluido y se adapta a su esqueleto.
+    const t0 = snap(p, store.time), fr = presetFrames(p, name, t0);
+    try {
+      const r = viewport!.retargetFrames(o, fr.joints);
+      store.commit(() => {
+        const basePy = num(o, 'py', t0), sy = num(o, 'sy', t0);
+        o.props.clip = '';
+        writeMocap(p, o, t0, fr.times, r.poses);
+        writeTrack(p, o, 'py', fr.times, fr.height.map((h) => basePy + h * sy));
+      });
+    } catch (e) { showDialog({ title: 'No se pudo aplicar', body: <p>{(e as Error).message}</p>, actions: [{ label: 'Cerrar' }] }); }
+  };
   const clearAnim = () => store.commit(() => {
     for (const k of Object.keys(o.tracks)) o.props[k] = valueAt(o, k, store.time);
     o.tracks = {};
@@ -302,15 +368,21 @@ function PropsPanel() {
           <p className="note">{s.ik ? 'Arrastra la esfera turquesa en el visor: los dos huesos de arriba se doblan solos y se guardan como claves.' : 'Con IK posas arrastrando la mano o el pie, en vez de girar cada hueso.'}</p>
         </>
       )}
-      {o.type === 'personaje' && !s.bone && <MocapSection o={o} />}
-      {o.type === 'personaje' && (
+      {(o.type === 'personaje' || (o.type === 'modelo' && viewport?.hasHumanoid(o.id))) && !s.bone && <MocapSection o={o} />}
+      {(o.type === 'personaje' || (o.type === 'modelo' && viewport?.hasHumanoid(o.id))) && (
         <>
           <div className="sec">Animaciones listas (desde el tiempo actual)</div>
           <div className="btns">
             {(Object.keys(PRESETS) as PresetName[]).map((k) => <button key={k} onClick={() => runPreset(k)}>{PRESETS[k].label}</button>)}
           </div>
+          {o.type === 'modelo' && <p className="note">En tu personaje, las animaciones listas y la captura reemplazan su animación incluida mientras duran.</p>}
         </>
       )}
+      {o.type === 'modelo' && !viewport?.hasHumanoid(o.id) && !viewport?.modelError(o.id) && (
+        <p className="note">Este modelo no tiene un esqueleto humanoide reconocible: puedes animar sus huesos a mano, pero no usar captura ni animaciones listas.</p>
+      )}
+      {(o.type === 'personaje' || o.type === 'modelo') && !s.bone && <LookAtSection o={o} t={t} />}
+      {o.type === 'modelo' && !s.bone && <SpringSection o={o} />}
       {o.type === 'particulas' && (
         <>
           <div className="sec">Efectos listos</div>
