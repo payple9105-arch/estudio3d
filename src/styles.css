@@ -161,3 +161,28 @@ details.morphs input[type=text]{margin:6px 0}
 .tl-bar select{max-width:170px}
 .seg{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
 .seg button{flex:1;font-size:13px;min-height:40px}
+
+/* ---- Fase 6: recorrido, ayuda, cuenta ---- */
+.tour{position:fixed;inset:0;z-index:50}
+.tour-hole{position:fixed;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.6);outline:2px solid var(--ac);pointer-events:none;transition:all .25s}
+.tour-card{position:fixed;left:50%;transform:translateX(-50%);width:min(380px,92vw);background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:14px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.tour-card small{color:var(--mut)}
+.tour-card h3{font-size:17px;margin:4px 0}
+.tour-card p{margin:0 0 10px;font-size:14px}
+.help h3{font-size:15px;margin:14px 0 6px}
+.help ol{margin:0;padding-left:20px;font-size:14px}
+.help p{font-size:14px}
+.help table{font-size:13px;border-collapse:collapse;width:100%}
+.help td{padding:4px 6px;border-bottom:1px solid var(--ln)}
+.help kbd{font:12px ui-monospace,monospace;background:var(--pn2);border:1px solid var(--ln);border-radius:5px;padding:1px 6px}
+.credits{font-size:13px;padding-left:18px;margin:0}
+.credits a{color:var(--ink)}
+dialog{max-height:90dvh;overflow:auto}
+.claim{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin:8px 0}
+input[type=email]{background:var(--pn2);border:1px solid var(--ln);border-radius:7px;padding:6px 8px;font-size:16px;width:100%}
+@media(max-width:899px){
+  .tl-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .tl-bar::-webkit-scrollbar{display:none}
+  .tl-bar>*{flex:none}
+  .key-ed{flex-wrap:nowrap}
+}

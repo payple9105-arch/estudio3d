@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { newCode, type CloudProject, type CloudVersion } from '../cloud/api';
+import { logout, sendLogin, verifyCode } from '../cloud/auth';
 import {
-  connect, deleteFromCloud, disconnect, listProjects, listVersions, openFromCloud, restoreVersion,
+  claimCode, connect, deleteFromCloud, usage, disconnect, listProjects, listVersions, openFromCloud, restoreVersion,
   saveToCloud, saveVersion, setAutosave, setProjectName, useCloud,
 } from '../cloud/sync';
 import { showDialog } from './dialogs';
@@ -32,13 +33,21 @@ export function CloudPanel() {
   const [versions, setVersions] = useState<CloudVersion[]>([]);
   const [label, setLabel] = useState('');
   const [show, setShow] = useState(false);
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [authMsg, setAuthMsg] = useState('');
+  const [used, setUsed] = useState<number | null>(null);
+  const [claimText, setClaimText] = useState('');
+  const on = !!c.code || !!c.email;
 
   const refresh = () => {
-    if (!c.code) { setProjects(null); return; }
+    if (!on) { setProjects(null); return; }
+    usage().then(setUsed).catch(() => setUsed(null));
     listProjects().then(setProjects).catch(() => setProjects([]));
     listVersions().then(setVersions).catch(() => setVersions([]));
   };
-  useEffect(refresh, [c.code, c.projectId, c.base]);
+  useEffect(refresh, [c.code, c.email, c.projectId, c.base]);
 
   const create = async () => {
     const code = newCode();
@@ -48,12 +57,43 @@ export function CloudPanel() {
     } catch { /* el estado muestra el error */ }
   };
 
-  if (!c.code) return (
+  const send = async () => {
+    setAuthMsg('');
+    try { await sendLogin(email); setSent(true); } catch (e) { setAuthMsg((e as Error).message); }
+  };
+  const enter = async () => {
+    setAuthMsg('');
+    try { await verifyCode(email, otp); } catch (e) { setAuthMsg((e as Error).message); }
+  };
+
+  if (!on) return (
     <div className="pane">
       <h3>Tu nube</h3>
       <p className="note">Guarda tus proyectos, personajes y audios en internet para empezar en el celular y seguir en la computadora.</p>
-      <div className="btns"><button className="pri" onClick={create} disabled={c.busy}>Crear mi nube</button></div>
-      <div className="sec">¿Ya tienes una nube?</div>
+      <div className="sec">Entra con tu correo</div>
+      {!sent ? (
+        <>
+          <label className="f"><span>Correo</span>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@correo.com" autoComplete="email" inputMode="email" /><span />
+          </label>
+          <div className="btns"><button className="pri" onClick={send} disabled={!/^\S+@\S+\.\S+$/.test(email)}>Enviarme el acceso</button></div>
+          <p className="note">Te llega un correo para entrar, sin contraseña. Si cambias de dispositivo, entras con el mismo correo.</p>
+        </>
+      ) : (
+        <>
+          <p className="note" style={{ marginTop: 0 }}>Te enviamos un correo a <b>{email}</b>. Toca el enlace, o escribe aquí el código si el correo trae uno.</p>
+          <label className="f"><span>Código</span>
+            <input type="text" value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" /><span />
+          </label>
+          <div className="btns">
+            <button className="pri" onClick={enter} disabled={otp.trim().length < 6}>Entrar</button>
+            <button onClick={() => { setSent(false); setOtp(''); }}>Usar otro correo</button>
+          </div>
+        </>
+      )}
+      {authMsg && <p className="note err">{authMsg}</p>}
+      <div className="sec">O sin correo: nube con código secreto</div>
+      <div className="btns"><button onClick={create} disabled={c.busy}>Crear nube con código</button></div>
       <label className="f"><span>Código</span>
         <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="e3d-xxxx-xxxx-…" autoCapitalize="off" autoCorrect="off" spellCheck={false} /><span />
       </label>
@@ -70,14 +110,32 @@ export function CloudPanel() {
   return (
     <div className="pane">
       <h3>Tu nube</h3>
-      <div className="cutrow">
-        <span className="note" style={{ margin: 0 }}>Código</span>
-        <code className="code-small">{show ? c.code : c.code.slice(0, 8) + '…' + c.code.slice(-4)}</code>
-        <span className="btns">
-          <button onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Ver'}</button>
-          <button onClick={() => copy(c.code!)}>Copiar</button>
-        </span>
-      </div>
+      {c.email ? (
+        <div className="cutrow">
+          <span className="note" style={{ margin: 0 }}>Cuenta</span>
+          <b className="vname">{c.email}</b>
+          <button onClick={() => logout()}>Cerrar sesión</button>
+        </div>
+      ) : (
+        <div className="cutrow">
+          <span className="note" style={{ margin: 0 }}>Código</span>
+          <code className="code-small">{show ? c.code : c.code!.slice(0, 8) + '…' + c.code!.slice(-4)}</code>
+          <span className="btns">
+            <button onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Ver'}</button>
+            <button onClick={() => copy(c.code!)}>Copiar</button>
+          </span>
+        </div>
+      )}
+      {used !== null && <p className="note">Espacio usado: {(used / 1048576).toFixed(1).replace('.', ',')} MB de 500 MB.</p>}
+      {c.email && (
+        <div className="claim">
+          <p className="note" style={{ margin: '0 0 6px' }}>{c.lastCode ? 'En este dispositivo usabas una nube con código. Puedes pasar sus proyectos y archivos a tu cuenta.' : '¿Tienes una nube con código? Pásala a tu cuenta para no depender del código.'}</p>
+          <div className="cutrow">
+            <input type="text" value={claimText || c.lastCode || ''} onChange={(e) => setClaimText(e.target.value)} placeholder="e3d-xxxx-…" style={{ gridColumn: '1 / 3' }} aria-label="Código de la nube" />
+            <button disabled={c.busy || (claimText || c.lastCode || '').length < 24} onClick={() => quiet(claimCode(claimText || c.lastCode!).then(() => { setClaimText(''); refresh(); }))}>Pasar a mi cuenta</button>
+          </div>
+        </div>
+      )}
       {c.status && <p className={`note status${c.busy ? ' busy' : ''}`}>{c.status}</p>}
 
       {c.conflict && (
@@ -142,9 +200,9 @@ export function CloudPanel() {
       <div className="sec">Este dispositivo</div>
       <div className="btns">
         <button onClick={() => showDialog({
-          title: '¿Desconectar este dispositivo?',
-          body: <p>Tus proyectos siguen en la nube. Para volver a verlos aquí necesitarás el código.</p>,
-          actions: [{ label: 'Cancelar' }, { label: 'Desconectar', primary: true, onClick: () => disconnect() }],
+          title: c.email ? '¿Cerrar sesión en este dispositivo?' : '¿Desconectar este dispositivo?',
+          body: <p>Tus proyectos siguen en la nube. Para volver a verlos aquí necesitarás {c.email ? 'entrar con tu correo' : 'el código'}.</p>,
+          actions: [{ label: 'Cancelar' }, { label: c.email ? 'Cerrar sesión' : 'Desconectar', primary: true, onClick: () => { if (c.email) logout(); else disconnect(); } }],
         })}>Desconectar</button>
       </div>
     </div>

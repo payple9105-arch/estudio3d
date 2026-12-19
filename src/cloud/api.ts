@@ -12,18 +12,25 @@ const MESSAGES: Record<string, string> = {
   proyecto_demasiado_grande: 'El proyecto es demasiado grande para la nube (más de 8 MB de datos).',
   archivo_no_encontrado: 'Falta un archivo en la nube. Vuelve a guardar desde el dispositivo que lo tiene.',
   conflicto: 'Este proyecto cambió en otro dispositivo.',
+  sin_sesion: 'Tu sesión terminó. Vuelve a entrar con tu correo.',
+  sin_espacio: 'Tu nube llegó al límite de 500 MB. Borra personajes o audios que no uses.',
 };
 
 export class CloudError extends Error {
   constructor(public code: string, message?: string) { super(message ?? MESSAGES[code] ?? code); }
 }
 
+/** Token de la cuenta con sesión iniciada (lo pone auth.ts al cargar, sin importarlo aquí para no crear un ciclo). */
+let tokenFn: () => string | null = () => null;
+export const setTokenSource = (f: () => string | null) => { tokenFn = f; };
+
 async function call<T>(path: string, body: unknown): Promise<T> {
   let r: Response;
+  const token = tokenFn();
   try {
     r = await fetch(`${CLOUD_URL}${path}`, {
       method: 'POST',
-      headers: { apikey: CLOUD_KEY, 'Content-Type': 'application/json' },
+      headers: { apikey: CLOUD_KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),
     });
   } catch {
@@ -55,37 +62,44 @@ export interface CloudProject { id: string; name: string; updated_at: string; cr
 export interface CloudVersion { id: string; label: string; created_at: string }
 export interface CloudAsset { id: string; kind: 'modelo' | 'audio'; name: string; size: number; meta: Record<string, unknown>; created_at: string }
 
+/** Código de la nube, o null para usar la cuenta con sesión iniciada. */
+export type Cred = string | null;
+
 export const api = {
-  create: (code: string) => rpc<boolean>('e3d_create', { p_code: code }),
-  check: (code: string) => rpc<boolean>('e3d_check', { p_code: code }),
-  listProjects: (code: string) => rpc<CloudProject[]>('e3d_list_projects', { p_code: code }),
-  getProject: async (code: string, id: string) => {
+  create: (code: Cred) => rpc<boolean>('e3d_create', { p_code: code }),
+  check: (code: Cred) => rpc<boolean>('e3d_check', { p_code: code }),
+  listProjects: (code: Cred) => rpc<CloudProject[]>('e3d_list_projects', { p_code: code }),
+  getProject: async (code: Cred, id: string) => {
     const rows = await rpc<{ name: string; data: unknown; updated_at: string }[]>('e3d_get_project', { p_code: code, p_id: id });
     if (!rows?.length) throw new CloudError('proyecto_no_encontrado');
     return rows[0];
   },
-  saveProject: async (code: string, id: string | null, name: string, data: unknown, base: string | null, force = false) => {
+  saveProject: async (code: Cred, id: string | null, name: string, data: unknown, base: string | null, force = false) => {
     const rows = await rpc<{ id: string; updated_at: string }[]>('e3d_save_project', {
       p_code: code, p_id: id, p_name: name, p_data: data, p_base: base, p_force: force,
     });
     return rows[0];
   },
-  deleteProject: (code: string, id: string) => rpc<boolean>('e3d_delete_project', { p_code: code, p_id: id }),
-  saveVersion: (code: string, project: string, label: string, data: unknown) =>
+  deleteProject: (code: Cred, id: string) => rpc<boolean>('e3d_delete_project', { p_code: code, p_id: id }),
+  saveVersion: (code: Cred, project: string, label: string, data: unknown) =>
     rpc<string>('e3d_save_version', { p_code: code, p_project: project, p_label: label, p_data: data }),
-  listVersions: (code: string, project: string) => rpc<CloudVersion[]>('e3d_list_versions', { p_code: code, p_project: project }),
-  getVersion: (code: string, id: string) => rpc<unknown>('e3d_get_version', { p_code: code, p_id: id }),
-  registerAsset: (code: string, a: Omit<CloudAsset, 'created_at'>) =>
+  listVersions: (code: Cred, project: string) => rpc<CloudVersion[]>('e3d_list_versions', { p_code: code, p_project: project }),
+  getVersion: (code: Cred, id: string) => rpc<unknown>('e3d_get_version', { p_code: code, p_id: id }),
+  registerAsset: (code: Cred, a: Omit<CloudAsset, 'created_at'>) =>
     rpc<boolean>('e3d_register_asset', { p_code: code, p_id: a.id, p_kind: a.kind, p_name: a.name, p_size: a.size, p_meta: a.meta }),
-  listAssets: (code: string) => rpc<CloudAsset[]>('e3d_list_assets', { p_code: code }),
+  listAssets: (code: Cred) => rpc<CloudAsset[]>('e3d_list_assets', { p_code: code }),
+  usage: (code: Cred) => rpc<number>('e3d_usage', { p_code: code }),
+  claim: (code: string) => call<{ ok: boolean; files: number }>('/functions/v1/e3d-assets', { code, action: 'claim' }),
+  reportError: (e: { message: string; stack?: string; agent?: string; version?: string; place?: string }) =>
+    rpc<boolean>('e3d_report_error', { p_message: e.message, p_stack: e.stack ?? null, p_agent: e.agent ?? null, p_version: e.version ?? null, p_place: e.place ?? null }),
 
-  async uploadAsset(code: string, id: string, blob: Blob) {
-    const { url } = await call<{ url: string }>('/functions/v1/e3d-assets', { code, action: 'upload', id });
+  async uploadAsset(code: Cred, id: string, blob: Blob) {
+    const { url } = await call<{ url: string }>('/functions/v1/e3d-assets', { code, action: 'upload', id, size: blob.size });
     const r = await fetch(url, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream', 'x-upsert': 'true' } })
       .catch(() => { throw new CloudError('sin_conexion', 'Se cortó la conexión al subir un archivo.'); });
     if (!r.ok) throw new CloudError('subida', `No se pudo subir un archivo (${r.status}).`);
   },
-  async downloadAsset(code: string, id: string): Promise<Blob> {
+  async downloadAsset(code: Cred, id: string): Promise<Blob> {
     const { url } = await call<{ url: string }>('/functions/v1/e3d-assets', { code, action: 'download', id });
     const r = await fetch(url).catch(() => { throw new CloudError('sin_conexion', 'Se cortó la conexión al bajar un archivo.'); });
     if (!r.ok) throw new CloudError('archivo_no_encontrado');

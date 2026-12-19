@@ -21,3 +21,6 @@ declare class AudioEncoder {
   flush(): Promise<void>;
   close(): void;
 }
+
+/** Versión de la app (package.json), la pone Vite al construir. */
+declare const __APP_VERSION__: string;

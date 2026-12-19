@@ -2,6 +2,7 @@ import { unlockAudio } from '../audio/audio';
 import { install, useCanInstall } from '../pwa';
 import { store, useStore, useTime } from '../store/store';
 import { startExportFlow } from './exportFlow';
+import { openHelp } from './help';
 import { Icon } from './icons';
 
 export function TopBar() {
@@ -18,7 +19,7 @@ export function TopBar() {
       </div>
       <div className="grp">
         <button onClick={() => store.setTime(0)} aria-label="Ir al inicio"><Icon name="first" /></button>
-        <button className="pri" onClick={() => { unlockAudio(); store.togglePlay(); }} aria-label={s.playing ? 'Pausar' : 'Reproducir'}>
+        <button className="pri" data-tour="play" onClick={() => { unlockAudio(); store.togglePlay(); }} aria-label={s.playing ? 'Pausar' : 'Reproducir'}>
           <Icon name={s.playing ? 'pause' : 'play'} />
         </button>
         <button onClick={() => store.setTime(p.duration)} aria-label="Ir al final"><Icon name="last" /></button>
@@ -29,7 +30,8 @@ export function TopBar() {
       <button className={s.viewCam ? 'on' : ''} onClick={() => store.set('viewCam', !s.viewCam)} title="Ver a través de la cámara activa">
         <Icon name="cam" />Cámara
       </button>
-      <button className="pri" onClick={startExportFlow}>Exportar</button>
+      <button onClick={openHelp} aria-label="Ayuda" title="Ayuda, atajos y créditos">?</button>
+      <button className="pri" data-tour="exportar" onClick={startExportFlow}>Exportar</button>
     </header>
   );
 }

@@ -4,6 +4,7 @@ import { Component, useEffect, type ReactNode } from 'react';
 class SafeArea extends Component<{ children: ReactNode }, { error: string | null }> {
   state = { error: null as string | null };
   static getDerivedStateFromError(e: Error) { return { error: e.message || 'Error desconocido' }; }
+  componentDidCatch(e: Error) { reportError(e, 'interfaz'); }
   render() {
     if (!this.state.error) return this.props.children;
     return (
@@ -17,8 +18,10 @@ class SafeArea extends Component<{ children: ReactNode }, { error: string | null
   }
 }
 import { unlockAudio } from '../audio/audio';
+import { reportError } from '../errors';
 import { store } from '../store/store';
 import { DialogHost } from './dialogs';
+import { maybeStartTour, Tour } from './help';
 import { SidePanel } from './panels';
 import { copySelection, deleteSelection, pasteClipboard, Timeline } from './Timeline';
 import { TopBar } from './TopBar';
@@ -44,6 +47,7 @@ export function App() {
       else if (k === 'c') store.set('viewCam', !store.viewCam);
     };
     addEventListener('keydown', onKey);
+    maybeStartTour();
     return () => removeEventListener('keydown', onKey);
   }, []);
 
@@ -55,6 +59,7 @@ export function App() {
       <Timeline />
       <SidePanel />
       <DialogHost />
+      <Tour />
     </div>
     </SafeArea>
   );
