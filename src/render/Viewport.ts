@@ -33,6 +33,8 @@ interface NodeData {
   loadError?: string;
   face?: { mouth: THREE.Mesh; eyes: THREE.Mesh[] };
   lines?: THREE.Mesh;
+  /** Copia transparente para el papel cebolla (no se puede seleccionar ni cambia colores). */
+  ghost?: { color: number; opacity: number };
 }
 
 /** Cadenas de IK del personaje incluido: [hueso superior, hueso inferior, punta en el inferior]. */
@@ -192,8 +194,14 @@ export class Viewport {
   private tag(n: THREE.Object3D, id: string) { n.traverse((c) => { c.userData.oid = id; }); }
 
   private build(o: SceneObject) {
+    const d = this.makeNode(o);
+    this.nodes.set(o.id, d);
+  }
+
+  /** Crea los objetos 3D de un elemento del proyecto y los añade a la escena. */
+  private makeNode(o: SceneObject, ghost?: NodeData['ghost']): NodeData {
     const t = o.type;
-    const d: NodeData = { root: new THREE.Group() };
+    const d: NodeData = { root: new THREE.Group(), ghost };
     if (isMesh(t)) {
       const geo = {
         cubo: () => new THREE.BoxGeometry(1, 1, 1),
@@ -244,9 +252,23 @@ export class Viewport {
       const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.12, map: this.dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       pts.frustumCulled = false; this.scene.add(pts); d.points = pts;
     }
-    this.tag(d.root, o.id);
+    if (ghost) this.ghostify(d);
+    else this.tag(d.root, o.id);
     this.scene.add(d.root);
-    this.nodes.set(o.id, d);
+    return d;
+  }
+
+  /** Convierte una copia en "fantasma": color plano transparente, sin sombras, sin poder seleccionarse. */
+  private ghostify(d: NodeData) {
+    const g = d.ghost!;
+    const mat = new THREE.MeshBasicMaterial({ color: g.color, transparent: true, opacity: g.opacity, depthWrite: false });
+    mat.userData.outlineParameters = NO_OUTLINE;
+    d.root.traverse((c) => {
+      const m = c as THREE.Mesh;
+      if (m.isMesh) { m.material = mat; m.castShadow = m.receiveShadow = false; }
+      c.userData.oid = undefined;
+      c.userData.ghost = true;
+    });
   }
 
   private buildModel(o: SceneObject, d: NodeData) {
@@ -256,15 +278,17 @@ export class Viewport {
     d.root.add(ph);
     const sig = this.sig;
     loadAsset(o.asset ?? '').then((parsed) => {
-      if (this.nodes.get(o.id) !== d || this.sig !== sig) return; // la escena cambió mientras cargaba
+      const alive = d.ghost ? this.ghosts.some((g) => g.d === d) : this.nodes.get(o.id) === d;
+      if (!alive || this.sig !== sig) return; // la escena cambió mientras cargaba
       const inst = instantiate(parsed);
-      if (this.anime) this.toonify(inst.root);
+      if (this.anime && !d.ghost) this.toonify(inst.root);
       d.root.remove(ph);
       d.root.add(inst.root);
       d.model = inst;
       d.bones = inst.bones;
       for (const [n, b] of inst.bones) b.userData.bone = n;
-      inst.root.traverse((c) => { c.userData.oid = o.id; });
+      if (d.ghost) this.ghostify(d);
+      else inst.root.traverse((c) => { c.userData.oid = o.id; });
       this.attachedTo = '';
     }).catch((e: Error) => {
       d.loadError = e.message;
@@ -346,21 +370,30 @@ export class Viewport {
     }
     for (const o of p.objects) {
       const d = this.nodes.get(o.id);
-      if (!d) continue;
-      const n = (k: string) => num(o, k, t), s = (k: string) => str(o, k, t), root = d.root, ty = o.type;
+      if (d) this.applyObject(o, d, t);
+    }
+    for (const h of this.helpers) h.visible = !hideHelpers;
+  }
+
+  /** Pone un objeto en su estado del tiempo t (posición, pose, materiales, luces…). */
+  private applyObject(o: SceneObject, d: NodeData, t: number) {
+    {
+      const n = (k: string) => num(o, k, t), s = (k: string) => str(o, k, t), root = d.root, ty = o.type, ghost = !!d.ghost;
       if (ty !== 'camara') root.position.set(n('px'), n('py'), n('pz'));
       if (isMesh(ty) || ty === 'personaje' || ty === 'modelo') {
         root.rotation.set(n('rx') * R, n('ry') * R, n('rz') * R);
         root.scale.set(n('sx'), n('sy'), n('sz'));
       }
-      if (isMesh(ty)) {
+      if (isMesh(ty) && !ghost) {
         const m = (root as THREE.Mesh).material as THREE.MeshStandardMaterial;
         m.color.set(s('color')); m.opacity = n('opacity'); m.transparent = m.opacity < 1;
         if ('metalness' in m) { m.metalness = n('metal'); m.roughness = n('rough'); }
       }
       if (ty === 'personaje') {
-        (d.mBody as THREE.MeshStandardMaterial).color.set(s('color'));
-        (d.mSkin as THREE.MeshStandardMaterial).color.set(s('skin'));
+        if (!ghost) {
+          (d.mBody as THREE.MeshStandardMaterial).color.set(s('color'));
+          (d.mSkin as THREE.MeshStandardMaterial).color.set(s('skin'));
+        }
         if (d.face) {
           const open = n('boca'), smile = n('sonrisa'), blink = Math.min(1, Math.max(0, n('parpadeo')));
           d.face.mouth.scale.set(0.9 + 0.45 * smile, 0.14 + open * 0.85, 0.3);
@@ -368,8 +401,8 @@ export class Viewport {
           for (const e of d.face.eyes) e.scale.y = Math.max(0.08, 1 - blink);
         }
       }
-      if (ty === 'modelo' && d.model) this.applyMorphs(o, d.model, t);
       if (ty === 'modelo' && d.model) this.poseModel(o, d.model, t);
+      if (ty === 'modelo' && d.model) this.applyMorphs(o, d.model, t);
       if (d.bones) this.applyBoneDeltas(o, d.bones, t);
       if (d.light) {
         d.light.color.set(s('color')); d.light.intensity = n('intensity') * Math.PI;
@@ -386,7 +419,28 @@ export class Viewport {
       }
       if (ty === 'particulas' && d.points) this.particles(o, d.points, t);
     }
-    for (const h of this.helpers) h.visible = !hideHelpers;
+  }
+
+  // ---------- papel cebolla ----------
+  private ghosts: { d: NodeData; off: number }[] = [];
+  private ghostKey = '';
+  private static ONION: [number, number, number][] = [[-0.4, 0x4f8cff, 0.12], [-0.2, 0x4f8cff, 0.24], [0.2, 0x4fd18c, 0.24], [0.4, 0x4fd18c, 0.12]];
+
+  private updateGhosts(show: boolean) {
+    const o = store.selected;
+    const ok = show && o && (isMesh(o.type) || o.type === 'personaje' || o.type === 'modelo');
+    const key = ok ? `${o!.id}|${this.sig}` : '';
+    if (key !== this.ghostKey) {
+      for (const g of this.ghosts) this.scene.remove(g.d.root);
+      this.ghosts = ok ? Viewport.ONION.map(([off, color, opacity]) => ({ off, d: this.makeNode(o!, { color, opacity }) })) : [];
+      this.ghostKey = key;
+    }
+    if (!ok) return;
+    for (const g of this.ghosts) {
+      const tt = store.time + g.off;
+      g.d.root.visible = tt >= 0 && tt <= store.project.duration;
+      if (g.d.root.visible) this.applyObject(o!, g.d, tt);
+    }
   }
 
   /** Pose base de un modelo: reposo + su animación incluida (si se eligió una). */
@@ -692,6 +746,7 @@ export class Viewport {
     if (this.slowFrames > 45 && this.quality > 0.5) { this.quality = Math.max(0.5, this.quality - 0.25); this.slowFrames = 0; this.resize(); }
     store.tick(dt);
     this.apply(p, store.time, store.viewCam);
+    this.updateGhosts(store.onion && !store.viewCam && !store.playing);
     this.updateGizmo();
     this.orbit.update();
     const cam = store.viewCam ? this.renderCam(p, store.time) : undefined;
@@ -709,6 +764,7 @@ export class Viewport {
   }
 
   private beginExport(w: number, h: number) {
+    this.updateGhosts(false);
     store.playing = false;
     store.emit();
     this.gizmo.detach(); this.attachedTo = ''; this.ikTarget.visible = false;

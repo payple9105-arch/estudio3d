@@ -153,3 +153,9 @@ details.morphs input[type=text]{margin:6px 0}
 .nogl span{max-width:440px;color:#b9bfca}
 .crash{max-width:520px;margin:15vh auto;padding:24px;text-align:center}
 .crash h2{margin-bottom:8px}
+
+/* ---- Fase 5: manijas y papel cebolla ---- */
+.c-key.sel{fill:var(--ac);stroke:#fff}
+.c-handles line{stroke:var(--ac);stroke-width:1.5;stroke-dasharray:3 3}
+.c-h{fill:var(--ac);stroke:#fff;stroke-width:2;cursor:grab}
+.tl-bar select{max-width:170px}

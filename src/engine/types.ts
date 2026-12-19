@@ -1,7 +1,7 @@
 // Modelo de datos del proyecto. Es JSON puro: la interfaz y el render solo lo leen.
 
 export type EaseName =
-  | 'lin' | 'suave' | 'entrada' | 'salida' | 'anticip' | 'rebote' | 'elastico' | 'paso';
+  | 'lin' | 'suave' | 'entrada' | 'salida' | 'anticip' | 'rebote' | 'elastico' | 'paso' | 'bezier';
 
 /** Valor animable: número o color hexadecimal (#rrggbb). */
 export type Value = number | string;
@@ -10,7 +10,18 @@ export interface Key {
   t: number;      // segundos
   v: Value;
   e: EaseName;    // curva que va desde esta clave hasta la siguiente
+  /** Manijas de la curva personalizada (como cubic-bezier de CSS): x1, y1, x2, y2. */
+  h?: [number, number, number, number];
 }
+
+/** Claves copiadas o guardadas como acción, con tiempos relativos al inicio. */
+export interface KeyClip {
+  length: number;
+  keys: Record<string, { dt: number; v: Value; e: EaseName; h?: [number, number, number, number] }[]>;
+}
+
+/** Animación con nombre, reutilizable en cualquier objeto del mismo tipo. */
+export interface SavedAction extends KeyClip { id: string; name: string; type: ObjectType }
 
 export type ObjectType =
   | 'cubo' | 'esfera' | 'cilindro' | 'cono' | 'toro' | 'plano'
@@ -75,5 +86,6 @@ export interface Project {
   outlineColor: string;
   audio: AudioTrack | null;
   post: PostSettings;
+  actions: SavedAction[];
   objects: SceneObject[];
 }

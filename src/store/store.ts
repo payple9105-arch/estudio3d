@@ -19,7 +19,12 @@ class Store {
   playing = false;
   sel: string | null = null;
   bone: string | null = null;
-  selKey: SelKey | null = null;
+  /** Claves seleccionadas en la línea de tiempo (k = '*' = todas las pistas en ese tiempo). */
+  selKeys: SelKey[] = [];
+  /** Selección múltiple activa (para pantallas táctiles sin tecla Mayúsculas). */
+  multi = false;
+  onion = false;
+  clipboard: import('../engine/types').KeyClip | null = null;
   autoKey = true;
   loop = true;
   viewCam = false;
@@ -81,7 +86,7 @@ class Store {
     if (recordHistory) this.history.push(this.project);
     this.project = p;
     if (!this.obj(this.sel)) { this.sel = null; this.bone = null; this.ik = null; }
-    this.selKey = null;
+    this.selKeys = [];
     if (this.time > p.duration) this.time = p.duration;
     this.emit(true);
     this.timeL.forEach((f) => f());
@@ -118,9 +123,9 @@ class Store {
 
   // ---- interfaz ----
   select(id: string | null, bone: string | null = null) {
-    this.sel = id; this.bone = bone; this.selKey = null; this.ik = null; this.curveKey = null; this.emit();
+    this.sel = id; this.bone = bone; this.selKeys = []; this.ik = null; this.curveKey = null; this.emit();
   }
-  set<K extends 'autoKey' | 'loop' | 'viewCam' | 'mode' | 'tab' | 'bone' | 'selKey' | 'ik' | 'tlView' | 'curveKey'>(k: K, v: Store[K]) {
+  set<K extends 'autoKey' | 'loop' | 'viewCam' | 'mode' | 'tab' | 'bone' | 'selKeys' | 'ik' | 'tlView' | 'curveKey' | 'multi' | 'onion' | 'clipboard'>(k: K, v: Store[K]) {
     (this as Store)[k] = v;
     this.emit();
   }

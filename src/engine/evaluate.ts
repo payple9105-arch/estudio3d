@@ -1,4 +1,4 @@
-import { EASES } from './easing';
+import { cubicBezier, EASES } from './easing';
 import type { EaseName, Key, Project, SceneObject, Value } from './types';
 
 /** Ajusta un tiempo al fotograma más cercano, dentro de la duración. */
@@ -28,7 +28,8 @@ export function valueAt(o: SceneObject, k: string, t: number): Value {
   let i = 0;
   while (tr[i + 1].t < t) i++;
   const a = tr[i], b = tr[i + 1];
-  const u = (EASES[a.e] ?? EASES.lin)((t - a.t) / (b.t - a.t));
+  const f = a.e === 'bezier' && a.h ? cubicBezier(...a.h) : (EASES[a.e] ?? EASES.lin);
+  const u = f((t - a.t) / (b.t - a.t));
   if (typeof a.v === 'string' || typeof b.v === 'string') return lerpColor(String(a.v), String(b.v), u);
   return a.v + (b.v - a.v) * u;
 }
@@ -43,15 +44,16 @@ export function findKey(o: SceneObject, k: string, t: number, fps: number): Key 
 }
 
 /** Crea o actualiza una clave. Devuelve la clave. */
-export function setKey(o: SceneObject, k: string, t: number, v: Value, fps: number, e?: EaseName): Key {
+export function setKey(o: SceneObject, k: string, t: number, v: Value, fps: number, e?: EaseName, h?: Key['h']): Key {
   const tr = (o.tracks[k] ??= []);
   const ex = tr.find((x) => sameFrame(x.t, t, fps));
   if (ex) {
     ex.v = v;
     if (e) ex.e = e;
+    if (h) ex.h = [...h];
     return ex;
   }
-  const key: Key = { t, v, e: e ?? 'suave' };
+  const key: Key = { t, v, e: e ?? 'suave', ...(h ? { h: [...h] as Key['h'] } : {}) };
   tr.push(key);
   tr.sort((a, b) => a.t - b.t);
   return key;

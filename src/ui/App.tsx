@@ -20,7 +20,7 @@ import { unlockAudio } from '../audio/audio';
 import { store } from '../store/store';
 import { DialogHost } from './dialogs';
 import { SidePanel } from './panels';
-import { Timeline } from './Timeline';
+import { copySelection, deleteSelection, pasteClipboard, Timeline } from './Timeline';
 import { TopBar } from './TopBar';
 import { ViewportView } from './ViewportView';
 
@@ -31,7 +31,10 @@ export function App() {
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), f = 1 / store.project.fps;
       if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) store.redo(); else store.undo(); }
       else if (mod && k === 'y') { e.preventDefault(); store.redo(); }
+      else if (mod && k === 'c' && !getSelection()?.toString()) { e.preventDefault(); copySelection(); }
+      else if (mod && k === 'v') { e.preventDefault(); pasteClipboard(); }
       else if (mod) return;
+      else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelection();
       else if (e.key === ' ') { e.preventDefault(); unlockAudio(); store.togglePlay(); }
       else if (e.key === 'ArrowRight') store.setTime(store.time + f);
       else if (e.key === 'ArrowLeft') store.setTime(store.time - f);
