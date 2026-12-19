@@ -15,9 +15,16 @@ export function ViewportView() {
   const host = useRef<HTMLDivElement>(null);
   const s = useStore();
   const [rec, setRec] = useState<number | null>(null);
+  const [noGL, setNoGL] = useState(false);
 
   useEffect(() => {
-    viewport = new Viewport(host.current!);
+    try {
+      viewport = new Viewport(host.current!);
+    } catch {
+      // Sin WebGL (navegador viejo, aceleración desactivada o modo de bajo consumo): el resto de la app sigue funcionando.
+      setNoGL(true);
+      return;
+    }
     setRecProgress = setRec;
     return () => { viewport?.dispose(); viewport = null; setRecProgress = null; };
   }, []);
@@ -30,6 +37,12 @@ export function ViewportView() {
         ))}
         <button onClick={() => viewport?.focusSelected()}>Centrar</button>
       </div>
+      {noGL && (
+        <div className="nogl" role="alert">
+          <b>Este navegador no puede mostrar 3D.</b>
+          <span>Activa la aceleración por hardware, desactiva el modo de bajo consumo o prueba con otro navegador (Safari, Chrome o Edge actualizados). Puedes seguir editando y guardando tu proyecto.</span>
+        </div>
+      )}
       <div className="hint">
         {s.viewCam
           ? 'Viendo a través de la cámara activa'

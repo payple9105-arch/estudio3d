@@ -1,4 +1,21 @@
-import { useEffect } from 'react';
+import { Component, useEffect, type ReactNode } from 'react';
+
+/** Si algo falla al dibujar la interfaz, muestra un aviso en vez de una pantalla en blanco. */
+class SafeArea extends Component<{ children: ReactNode }, { error: string | null }> {
+  state = { error: null as string | null };
+  static getDerivedStateFromError(e: Error) { return { error: e.message || 'Error desconocido' }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="crash" role="alert">
+        <h2>Algo salió mal</h2>
+        <p>Tu proyecto está guardado en este dispositivo. Recarga la página para seguir.</p>
+        <p className="note">Detalle: {this.state.error}</p>
+        <button className="pri" onClick={() => location.reload()}>Recargar</button>
+      </div>
+    );
+  }
+}
 import { unlockAudio } from '../audio/audio';
 import { store } from '../store/store';
 import { DialogHost } from './dialogs';
@@ -28,6 +45,7 @@ export function App() {
   }, []);
 
   return (
+    <SafeArea>
     <div className="app">
       <TopBar />
       <ViewportView />
@@ -35,5 +53,6 @@ export function App() {
       <SidePanel />
       <DialogHost />
     </div>
+    </SafeArea>
   );
 }
