@@ -1,0 +1,35 @@
+import { unlockAudio } from '../audio/audio';
+import { install, useCanInstall } from '../pwa';
+import { store, useStore, useTime } from '../store/store';
+import { startExportFlow } from './exportFlow';
+import { Icon } from './icons';
+
+export function TopBar() {
+  const s = useStore();
+  const t = useTime(3);
+  const canInstall = useCanInstall();
+  const p = s.project;
+  return (
+    <header className="top">
+      <h1 className="brand"><i />Estudio 3D</h1>
+      <div className="grp">
+        <button onClick={() => store.undo()} disabled={!s.history.canUndo} aria-label="Deshacer" title="Deshacer (Ctrl+Z)"><Icon name="undo" /></button>
+        <button onClick={() => store.redo()} disabled={!s.history.canRedo} aria-label="Rehacer" title="Rehacer (Ctrl+Y)"><Icon name="redo" /></button>
+      </div>
+      <div className="grp">
+        <button onClick={() => store.setTime(0)} aria-label="Ir al inicio"><Icon name="first" /></button>
+        <button className="pri" onClick={() => { unlockAudio(); store.togglePlay(); }} aria-label={s.playing ? 'Pausar' : 'Reproducir'}>
+          <Icon name={s.playing ? 'pause' : 'play'} />
+        </button>
+        <button onClick={() => store.setTime(p.duration)} aria-label="Ir al final"><Icon name="last" /></button>
+      </div>
+      <span className="time">{t.toFixed(2)} / {p.duration.toFixed(2)} s · fotograma {Math.round(t * p.fps)}</span>
+      <span className="sp" />
+      {canInstall && <button onClick={install}><Icon name="install" />Instalar</button>}
+      <button className={s.viewCam ? 'on' : ''} onClick={() => store.set('viewCam', !s.viewCam)} title="Ver a través de la cámara activa">
+        <Icon name="cam" />Cámara
+      </button>
+      <button className="pri" onClick={startExportFlow}>Exportar video</button>
+    </header>
+  );
+}

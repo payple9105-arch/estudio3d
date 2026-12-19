@@ -1,0 +1,39 @@
+import { useEffect } from 'react';
+import { unlockAudio } from '../audio/audio';
+import { store } from '../store/store';
+import { DialogHost } from './dialogs';
+import { SidePanel } from './panels';
+import { Timeline } from './Timeline';
+import { TopBar } from './TopBar';
+import { ViewportView } from './ViewportView';
+
+export function App() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).matches('input,select,textarea')) return;
+      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), f = 1 / store.project.fps;
+      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) store.redo(); else store.undo(); }
+      else if (mod && k === 'y') { e.preventDefault(); store.redo(); }
+      else if (mod) return;
+      else if (e.key === ' ') { e.preventDefault(); unlockAudio(); store.togglePlay(); }
+      else if (e.key === 'ArrowRight') store.setTime(store.time + f);
+      else if (e.key === 'ArrowLeft') store.setTime(store.time - f);
+      else if (k === 'g') store.set('mode', 'translate');
+      else if (k === 'r') store.set('mode', 'rotate');
+      else if (k === 's') store.set('mode', 'scale');
+      else if (k === 'c') store.set('viewCam', !store.viewCam);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div className="app">
+      <TopBar />
+      <ViewportView />
+      <Timeline />
+      <SidePanel />
+      <DialogHost />
+    </div>
+  );
+}

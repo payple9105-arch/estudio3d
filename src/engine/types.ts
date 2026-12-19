@@ -1,0 +1,67 @@
+// Modelo de datos del proyecto. Es JSON puro: la interfaz y el render solo lo leen.
+
+export type EaseName =
+  | 'lin' | 'suave' | 'entrada' | 'salida' | 'anticip' | 'rebote' | 'elastico' | 'paso';
+
+/** Valor animable: número o color hexadecimal (#rrggbb). */
+export type Value = number | string;
+
+export interface Key {
+  t: number;      // segundos
+  v: Value;
+  e: EaseName;    // curva que va desde esta clave hasta la siguiente
+}
+
+export type ObjectType =
+  | 'cubo' | 'esfera' | 'cilindro' | 'cono' | 'toro' | 'plano'
+  | 'personaje' | 'modelo' | 'sol' | 'puntual' | 'foco' | 'camara' | 'particulas' | 'lineas';
+
+export interface SceneObject {
+  id: string;
+  type: ObjectType;
+  name: string;
+  /** Valores base, usados cuando una propiedad no tiene claves. */
+  props: Record<string, Value>;
+  /** Pistas de animación por propiedad. Huesos: 'b.<hueso>.<x|y|z>' (rotación extra en grados). */
+  tracks: Record<string, Key[]>;
+  /** Solo modelos importados: id del archivo guardado, huesos y animaciones que trae. */
+  asset?: string;
+  bones?: string[];
+  clips?: string[];
+  /** Expresiones (blend shapes) del modelo; se animan con claves 'm.<nombre>' de 0 a 1. */
+  morphs?: string[];
+}
+
+/** Pista de sonido del proyecto (diálogo o música). */
+export interface AudioTrack {
+  asset: string;
+  name: string;
+  offset: number;   // segundo de la animación en que empieza el audio
+  volume: number;   // 0..1
+}
+
+/** Cambio de cámara en el tiempo t. */
+export interface Cut { t: number; cam: string }
+
+export type RenderStyle = 'real' | 'anime';
+
+export type VideoFormat = '16:9' | '9:16' | '1:1';
+
+export interface Project {
+  v: 1;
+  duration: number;
+  fps: number;
+  bg: string;
+  ground: string;
+  amb: number;
+  shadow: boolean;
+  grid: boolean;
+  fmt: VideoFormat;
+  cam: string | null;   // cámara de render al inicio
+  cuts: Cut[];          // cortes a otras cámaras, ordenados por tiempo
+  style: RenderStyle;
+  outline: number;      // grosor del contorno en estilo anime (0 = sin contorno)
+  outlineColor: string;
+  audio: AudioTrack | null;
+  objects: SceneObject[];
+}
