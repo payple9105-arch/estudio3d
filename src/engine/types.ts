@@ -41,6 +41,8 @@ export interface SceneObject {
   clips?: string[];
   /** Expresiones (blend shapes) del modelo; se animan con claves 'm.<nombre>' de 0 a 1. */
   morphs?: string[];
+  /** Solo personajes creados en la app: su diseño (cuerpo, cara, pelo, ropa, accesorios). */
+  design?: import('./character').CharDesign;
 }
 
 /** Pista de sonido del proyecto (diálogo o música). */

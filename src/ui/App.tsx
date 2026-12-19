@@ -27,6 +27,7 @@ import { copySelection, deleteSelection, pasteClipboard, Timeline } from './Time
 import { TopBar } from './TopBar';
 import { ViewportView } from './ViewportView';
 import { $t } from '../i18n';
+import { CreatorHost } from './CharacterCreator';
 
 export function App() {
   useEffect(() => {
@@ -61,6 +62,7 @@ export function App() {
       <SidePanel />
       <DialogHost />
       <Tour />
+      <CreatorHost />
     </div>
     </SafeArea>
   );

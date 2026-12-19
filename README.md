@@ -137,6 +137,12 @@ El motor (`src/engine`) solo trabaja con datos JSON. La interfaz y el render lo 
 se pueden cambiar o ampliar por separado. Las siguientes fases del plan (
 publicación en tiendas de apps) se agregan sobre esta base.
 
+### Versión 0.7 — creador de personajes y nuevo diseño
+- Creador de personajes dentro de la app: estilo anime, chibi o realista; cuerpo, cara dibujada (ojos, cejas, boca, rubor, cicatriz), 11 peinados, ropa, calzado y 14 accesorios (cuernos, cadenas, capa, máscara…). 8 plantillas, botón «Sorpréndeme» y «Mis personajes».
+- Los personajes creados usan el mismo esqueleto: funcionan animaciones listas, captura de video, IK, labios y exportación.
+- Nuevo diseño visual: tema oscuro de estudio, barra superior en dos filas en el celular y controles más claros.
+- Código: `src/engine/character.ts` (datos del diseño) y `src/render/character.ts` (modelo 3D).
+
 ### Versión 0.6 — inglés
 - La app está en español e inglés. Se abre en el idioma del dispositivo y se cambia en Ayuda (?) → Idioma · Language.
 - Los textos se escriben en español en el código con `$t('…')`; la traducción está en `src/i18n/en.ts`. Una prueba avisa si falta alguna.

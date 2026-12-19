@@ -25,6 +25,7 @@ import { closeDialog, showDialog } from './dialogs';
 import { downloadBlob, pickFile } from './files';
 import { viewport } from './ViewportView';
 import { $t, fmt } from '../i18n';
+import { openCreator } from './CharacterCreator';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -81,11 +82,12 @@ function ObjectsPanel() {
     <div className="pane">
       <h3>{$t('Añadir')}</h3>
       <div className="adds">
-        {(Object.keys(TYPE_LABELS) as ObjectType[]).filter((t) => t !== 'modelo').map((t) => <button key={t} onClick={() => add(t)}>{TYPE_LABELS[t]}</button>)}
+        {(Object.keys(TYPE_LABELS) as ObjectType[]).filter((t) => t !== 'modelo').map((t) => <button key={t} onClick={() => (t === 'personaje' ? openCreator() : add(t))}>{TYPE_LABELS[t]}</button>)}
       </div>
       <h3>{$t('Tus personajes')}</h3>
       <div className="btns" style={{ margin: '8px 0 4px' }}>
-        <button className="pri" onClick={importModel}>{$t('Importar personaje (GLB, VRM, FBX)')}</button>
+        <button className="pri" onClick={() => openCreator()}>{$t('Crear personaje')}</button>
+        <button onClick={importModel}>{$t('Importar personaje (GLB, VRM, FBX)')}</button>
       </div>
       <p className="note">{$t('Sirven modelos con esqueleto de VRoid, Mixamo, Blender o Sketchfab. Si traen animaciones, podrás usarlas.')}</p>
       <LibrarySection />
@@ -279,7 +281,7 @@ function FieldRow({ o, f, t }: { o: SceneObject; f: Field; t: number }) {
   const [min, max, step] = f.kind === 'r' ? [-180, 180, 1] : [f.min!, f.max!, f.step!];
   return (
     <label className="f w"><span>{f.label}</span>
-      <input type="range" min={min} max={max} step={step} value={Number(v)}
+      <input type="range" min={min} max={max} step={step} value={Number(v)} style={{ ['--p' as string]: `${((Number(v) - min) / (max - min || 1)) * 100}%` }}
         onChange={(e) => change(parseFloat(e.target.value))} onPointerUp={() => store.end()} onKeyUp={() => store.end()} onBlur={() => store.end()} />
       <output>{r2(Number(v))}</output>{kb}
     </label>
@@ -319,6 +321,11 @@ function PropsPanel() {
       <label className="f"><span>{$t('Nombre')}</span>
         <input type="text" value={o.name} onChange={(e) => { store.begin(); o.name = e.target.value; store.emit(); }} onBlur={() => store.end()} /><span />
       </label>
+      {o.type === 'personaje' && (
+        <div className="btns" style={{ margin: '6px 0' }}>
+          <button className="pri" onClick={() => openCreator(o.id)}>{$t('Editar diseño del personaje')}</button>
+        </div>
+      )}
       {o.type === 'camara' && (
         <div className="btns" style={{ margin: '6px 0' }}>
           <button className={p.cam === o.id ? 'on' : ''} onClick={() => store.commit((pp) => { pp.cam = o.id; })}>

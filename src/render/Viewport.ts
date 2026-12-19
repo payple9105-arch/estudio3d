@@ -1,10 +1,12 @@
 // Visor 3D: traduce el proyecto (datos) a una escena de Three.js en cada fotograma.
 import * as THREE from 'three';
+import { buildCharacterModel, type FaceRig } from './character';
+import { normalizeDesign, designKey } from '../engine/character';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { cameraAt, num, setProp, str } from '../engine/evaluate';
-import { BONES, boneKey, isMesh, morphKey } from '../engine/objects';
+import { boneKey, isMesh, morphKey } from '../engine/objects';
 import type { Project, SceneObject, VideoFormat, VideoRes } from '../engine/types';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { Zip, ZipPassThrough } from 'fflate';
@@ -36,7 +38,9 @@ interface NodeData {
   mSkin?: THREE.Material;
   model?: ModelInstance;
   loadError?: string;
-  face?: { mouth: THREE.Mesh; eyes: THREE.Mesh[] };
+  face?: FaceRig;
+  /** Largo hasta la punta de brazo y pierna (personaje creado). */
+  tips?: { arm: number; leg: number };
   lines?: THREE.Mesh;
   /** Esqueleto humanoide reconocido (modelos importados) y hacia dónde mira la cabeza en su espacio. */
   rig?: Rig | null;
@@ -166,10 +170,11 @@ export class Viewport {
   private get anime() { return store.project.style === 'anime'; }
 
   /** Material según el estilo: realista (PBR) o anime (toon por bandas). */
-  private mat(opts: { color?: THREE.ColorRepresentation; roughness?: number; side?: THREE.Side } = {}): THREE.Material {
+  private mat(opts: { color?: THREE.ColorRepresentation; roughness?: number; side?: THREE.Side; metal?: number; basic?: boolean } = {}): THREE.Material {
     const base = { color: opts.color ?? 0xffffff, side: opts.side ?? THREE.FrontSide };
+    if (opts.basic) return new THREE.MeshBasicMaterial(base);
     if (this.anime) return new THREE.MeshToonMaterial({ ...base, gradientMap: this.toonRamp });
-    return new THREE.MeshStandardMaterial({ ...base, roughness: opts.roughness ?? 0.5 });
+    return new THREE.MeshStandardMaterial({ ...base, roughness: opts.roughness ?? 0.5, metalness: opts.metal ?? 0 });
   }
 
   /** Pasa los materiales de un modelo importado al estilo anime, conservando color y textura. */
@@ -228,7 +233,7 @@ export class Viewport {
       m.castShadow = m.receiveShadow = true;
       d.root = m;
     } else if (t === 'personaje') {
-      this.buildCharacter(d);
+      this.buildCharacter(o, d);
     } else if (t === 'modelo') {
       this.buildModel(o, d);
     } else if (t === 'sol') {
@@ -316,41 +321,16 @@ export class Viewport {
     });
   }
 
-  private buildCharacter(d: NodeData) {
-    const mB = this.mat({ roughness: 0.6 }), mS = this.mat({ roughness: 0.7 }), mD = this.mat({ color: 0x1c1f26, roughness: 0.8 });
-    d.mBody = mB; d.mSkin = mS; d.bones = new Map();
-    const cyl = (r: number, h: number) => new THREE.CylinderGeometry(r, r * 0.9, h, 16);
-    const sph = (r: number) => new THREE.SphereGeometry(r, 20, 14);
-    for (const [b, parent, p] of BONES) {
-      const g = new THREE.Group();
-      g.position.set(...p);
-      (parent ? d.bones.get(parent)! : d.root).add(g);
-      d.bones.set(b, g);
-      const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
-        const s = new THREE.Mesh(geo, m); s.position.set(x, y, z); s.castShadow = true; s.userData.bone = b; g.add(s);
-        return s;
-      };
-      if (b === 'cadera') add(new THREE.BoxGeometry(0.34, 0.16, 0.2), mD, 0, 0, 0);
-      if (b === 'columna') add(cyl(0.13, 0.24), mB, 0, 0.11, 0);
-      if (b === 'pecho') { add(new THREE.BoxGeometry(0.44, 0.32, 0.24), mB, 0, 0.12, 0); add(sph(0.075), mB, 0.25, 0.22, 0); add(sph(0.075), mB, -0.25, 0.22, 0); }
-      if (b === 'cuello') add(cyl(0.05, 0.1), mS, 0, 0.03, 0);
-      if (b === 'cabeza') {
-        add(sph(0.15), mS, 0, 0.14, 0);
-        const eyes = [add(sph(0.022), mD, 0.05, 0.16, 0.135), add(sph(0.022), mD, -0.05, 0.16, 0.135)];
-        const mouth = add(sph(0.05), this.mat({ color: 0x5a1f24 }), 0, 0.08, 0.128);
-        d.face = { mouth, eyes };
-        add(new THREE.SphereGeometry(0.16, 20, 14, 0, Math.PI * 2, 0, 1.2), mD, 0, 0.16, -0.01);
-      }
-      if (b.startsWith('brazo')) add(cyl(0.055, 0.3), mB, 0, -0.15, 0);
-      if (b.startsWith('antebrazo')) { add(sph(0.05), mB, 0, 0, 0); add(cyl(0.045, 0.27), mS, 0, -0.14, 0); add(sph(0.055), mS, 0, -0.3, 0); }
-      if (b.startsWith('muslo')) add(cyl(0.075, 0.44), mD, 0, -0.22, 0);
-      if (b.startsWith('pierna')) { add(sph(0.065), mD, 0, 0, 0); add(cyl(0.06, 0.42), mD, 0, -0.21, 0); add(new THREE.BoxGeometry(0.11, 0.07, 0.22), mB, 0, -0.45, 0.05); }
-    }
+  private buildCharacter(o: SceneObject, d: NodeData) {
+    const rig = buildCharacterModel(d.root, normalizeDesign(o.design), str(o, 'skin', 0), str(o, 'color', 0),
+      (color, op = {}) => this.mat({ color, ...op }), !d.ghost);
+    d.bones = rig.bones; d.mBody = rig.mTop; d.mSkin = rig.mSkin; d.face = rig.face ?? undefined;
+    d.tips = { arm: rig.armTip, leg: rig.legTip };
   }
 
   /** Reconstruye la escena si cambiaron los objetos o el estilo (añadir, borrar, deshacer, cargar). */
   private syncStructure(p: Project) {
-    const sig = p.style + '#' + p.objects.map((o) => o.id + ':' + o.type + ':' + (o.asset ?? '')).join('|');
+    const sig = p.style + '#' + p.objects.map((o) => o.id + ':' + o.type + ':' + (o.asset ?? '') + (o.type === 'personaje' ? ':' + designKey(o.design) : '')).join('|');
     if (sig === this.sig) return;
     this.sig = sig;
     for (const d of this.nodes.values()) {
@@ -414,12 +394,7 @@ export class Viewport {
           (d.mBody as THREE.MeshStandardMaterial).color.set(s('color'));
           (d.mSkin as THREE.MeshStandardMaterial).color.set(s('skin'));
         }
-        if (d.face) {
-          const open = n('boca'), smile = n('sonrisa'), blink = Math.min(1, Math.max(0, n('parpadeo')));
-          d.face.mouth.scale.set(0.9 + 0.45 * smile, 0.14 + open * 0.85, 0.3);
-          d.face.mouth.position.y = 0.08 + 0.01 * smile - 0.012 * open;
-          for (const e of d.face.eyes) e.scale.y = Math.max(0.08, 1 - blink);
-        }
+        if (d.face && !ghost) d.face.set(n('boca'), n('parpadeo'), n('sonrisa'));
       }
       if (ty === 'modelo' && d.model) this.poseModel(o, d.model, t);
       if (ty === 'modelo' && d.model) this.applyMorphs(o, d.model, t);
@@ -673,7 +648,9 @@ export class Viewport {
       const limb = IK_LIMBS[ik];
       if (!limb) return null;
       const a = d.bones.get(limb.chain[0])!, b = d.bones.get(limb.chain[1])!;
-      return { o, names: limb.chain, nodes: [a, b], tip: () => b.localToWorld(new THREE.Vector3(...limb.tip)) };
+      const len = limb.chain[0].startsWith('muslo') ? d.tips?.leg : d.tips?.arm;
+      const tipLocal = len ? new THREE.Vector3(0, -len, 0) : new THREE.Vector3(...limb.tip);
+      return { o, names: limb.chain, nodes: [a, b], tip: () => b.localToWorld(tipLocal.clone()) };
     }
     const eff = d.bones.get(ik);
     const bName = eff?.parent?.userData.bone as string | undefined, aName = eff?.parent?.parent?.userData.bone as string | undefined;
